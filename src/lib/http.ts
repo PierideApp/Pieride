@@ -29,6 +29,9 @@ function hostOf(input: RequestInfo | URL): string {
   }
 }
 
+const isEcoledirecteHost = (hostname: string) =>
+  hostname === "ecoledirecte.com" || hostname.endsWith(".ecoledirecte.com");
+
 // Les URL internes de Tauri (ipc:, asset:, http://ipc.localhost) et l'origine de l'app
 // restent sur le fetch natif : l'IPC de Tauri appelle lui-même fetch, sinon boucle infinie.
 const isExternal = (url: URL) =>
@@ -65,7 +68,10 @@ async function externalFetch(
     });
     return response;
   } catch (error) {
-    logRequest({ ...request, duration: performance.now() - started });
+    logRequest({
+      ...request,
+      duration: performance.now() - started,
+    });
     // Annulée par l'appelant : la même erreur que le fetch natif (AbortError, TimeoutError).
     const signal =
       init?.signal ?? (input instanceof Request ? input.signal : null);
