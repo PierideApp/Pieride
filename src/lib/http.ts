@@ -29,9 +29,6 @@ function hostOf(input: RequestInfo | URL): string {
   }
 }
 
-const isEcoledirecteHost = (hostname: string) =>
-  hostname === "ecoledirecte.com" || hostname.endsWith(".ecoledirecte.com");
-
 // Les URL internes de Tauri (ipc:, asset:, http://ipc.localhost) et l'origine de l'app
 // restent sur le fetch natif : l'IPC de Tauri appelle lui-même fetch, sinon boucle infinie.
 const isExternal = (url: URL) =>
