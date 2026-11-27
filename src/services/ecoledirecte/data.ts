@@ -595,6 +595,59 @@ function toHomework(subject: HomeworkSubject, dueAt: Date): Homework | null {
   };
 }
 
+function decodePostitContent(content: string): string {
+  const sanitized = content
+    .replace(/^data:[^;]+;base64,/i, "")
+    .replace(/\s+/g, "")
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  if (!sanitized || sanitized.length < 16 || sanitized.length % 4 === 1) {
+    return content;
+  }
+  const normalized = sanitized.padEnd(
+    sanitized.length + ((4 - (sanitized.length % 4)) % 4),
+    "="
+  );
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)) {
+    return content;
+  }
+  try {
+    const decoded = new TextDecoder().decode(
+      Uint8Array.from(atob(normalized), character => character.charCodeAt(0))
+    );
+    return /<[a-z][\s\S]*>/i.test(decoded) ? decoded : content;
+  } catch {
+    return content;
+  }
+}
+
+function postitTitle(content: string, type?: string): string {
+  const plainText = content
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (plainText) {
+    const firstSentence = plainText.split(/(?<=[.!?])\s+/).find(Boolean)!;
+    return firstSentence.length > 80
+      ? `${firstSentence.slice(0, 77)}...`
+      : firstSentence;
+  }
+  switch ((type ?? "").toLowerCase()) {
+    case "alerte":
+      return "Alerte";
+    case "info":
+      return "Information";
+    default:
+      return "Post-it";
+  }
+}
+
 function normalizeFrench(value: string): string {
   return value
     .normalize("NFD")
@@ -821,19 +874,21 @@ export function ecoledirecteCapabilities(session: EcoledirecteSession) {
         client.timeline.getPublicTimeline()
       );
       const posts = await Promise.all(
-        timeline.postits.map(async post => {
+        (timeline.postits ?? []).map(async post => {
           const date = parseDate(post.dateCreation || post.dateDebut);
           if (!date) {
             return null;
           }
           const id = `post-${post.id}`;
+          const sourceContent = decodePostitContent(post.contenu || "");
           const content =
             known.get(id)?.content ??
-            (await inlineProtectedNewsImages(session, post.contenu || ""));
+            (await inlineProtectedNewsImages(session, sourceContent));
           return {
             id,
             kind: "information" as const,
-            title: "Post-it",
+            title: postitTitle(sourceContent, post.type),
+            category: "Actualités",
             author:
               [post.auteur?.prenom, post.auteur?.nom]
                 .filter(Boolean)

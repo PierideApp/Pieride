@@ -364,7 +364,8 @@ describe("ÉcoleDirecte NEWS", () => {
     await expect(news!.getNews(new Map())).resolves.toMatchObject([
       {
         id: "post-42",
-        title: "Post-it",
+        title: "Affiche",
+        category: "Actualités",
         content: '<p>Affiche</p><img src="data:image/png;base64,iVBORw0KGgo=">',
       },
     ]);
