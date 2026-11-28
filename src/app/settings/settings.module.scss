@@ -467,6 +467,10 @@ li[draggable] {
   border-radius: var(--radius-l);
   color: var(--color-text);
   background: var(--color-bg);
+  // Les étapes du premier lancement sont hautes : la fenêtre défile quand elles débordent.
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  --step-padding-top: var(--space-4);
 
   &[open] {
     display: flex;
