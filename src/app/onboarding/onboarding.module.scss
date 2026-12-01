@@ -280,7 +280,9 @@
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
-  padding-top: clamp(var(--space-5), 10vh, 120px);
+  // Dans une fenêtre (ajout de compte), la boîte fixe `--step-padding-top` : la marge de 10vh
+  // de la pleine page y ferait déborder le contenu.
+  padding-top: var(--step-padding-top, clamp(var(--space-5), 10vh, 120px));
 }
 
 .eyebrow {
