@@ -76,6 +76,21 @@
   background: var(--color-accent);
 }
 
+// Option d'un choix unique non choisie : le cercle vide de la coche, au même gabarit.
+.radio {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  // Même bord que les cases vides de Cours et de Tâches.
+  border: 1.5px solid var(--color-control);
+  border-radius: var(--radius-round);
+}
+
+.card:hover:not(:disabled) .radio {
+  border-color: var(--color-accent);
+}
+
 .soon {
   flex-shrink: 0;
   padding: 2px var(--space-2);
