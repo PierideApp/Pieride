@@ -29,6 +29,12 @@ describe("accentShades", () => {
     expect(dark.accent).not.toBe("#dd0030");
     expect(dark.soft).not.toBe("#181733");
   });
+
+  it("calcule la teinte douce sur un fond en #rgb, comme dans le CSS minifié", () => {
+    const soft = accentShades("#dd0030", false, "#fff").soft;
+    expect(soft).not.toBe("#dd0030");
+    expect(soft).toBe(accentShades("#dd0030", false, "#ffffff").soft);
+  });
 });
 
 describe("luminance et voile", () => {
