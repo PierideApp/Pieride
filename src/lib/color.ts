@@ -16,12 +16,14 @@ const fromLinear = (value: number) => {
   return Math.round(Math.min(1, Math.max(0, channel)) * 255);
 };
 
+// `#rgb` aussi : le CSS minifié de la release écrit `#fff` pour `#ffffff` (issue #63).
 function parseHex(color: string): Rgb | null {
-  const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
   if (!match) {
     return null;
   }
-  const value = parseInt(match[1], 16);
+  const hex = match[1].length === 3 ? match[1].replace(/./g, "$&$&") : match[1];
+  const value = parseInt(hex, 16);
   return [value >> 16, (value >> 8) & 0xff, value & 0xff];
 }
 
@@ -59,7 +61,7 @@ function fromOklab([lightness, a, b]: Rgb): string {
 
 /**
  * `weight` de `color` (entre 0 et 1) mélangé au reste d'`other`, en Oklab. Les deux sont en
- * `#rrggbb` ; sinon `color` est rendue telle quelle.
+ * `#rrggbb` ou `#rgb` ; sinon `color` est rendue telle quelle.
  */
 export function mix(color: string, other: string, weight: number): string {
   const first = parseHex(color);
