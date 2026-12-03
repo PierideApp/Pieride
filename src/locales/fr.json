@@ -121,7 +121,7 @@
     "enter": "Entrée"
   },
   "detail": {
-    "close": "Fermer le panneau",
+    "close": "Fermer le détail",
     "hint": "Échap pour fermer"
   },
   "accueil": {
@@ -714,6 +714,11 @@
       }
     },
     "features": {
+      "details": "Détails",
+      "detailMode": "Affichage des détails",
+      "detailModeText": "D'un cours, d'une note ou d'une tâche : à côté de la page, ou au centre",
+      "panel": "Panneau latéral",
+      "modal": "Fenêtre",
       "gradeScale": "Échelle des notes",
       "gradeScaleText": "Notation par défaut dans l'interface",
       "outOf": "Sur {{scale}}",
