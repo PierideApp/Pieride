@@ -3,7 +3,6 @@
 // (comme la description d'un devoir, 04-taches/02-tableau-detail), les devoirs de la matière à
 // rendre ce jour-là et l'heure de la dernière synchro de la semaine en cours.
 import { Clock, MapPin, User } from "@getpapillon/papicons";
-import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AttachmentList } from "@/components/AttachmentList/AttachmentList";
@@ -37,11 +36,16 @@ export function CourseDetail({
   const duration = useFormatDuration();
   const homework = useHomework(accountId, course.from);
   const lastSync = useServiceSync(course.serviceId, "TIMETABLE");
-  const files = useOpenAttachment(
-    course.serviceId,
-    course.contents?.flatMap(content => content.attachments) ?? [],
-    { module: t("modules.cours"), subject: course.label, date: course.from }
+  const contents = course.contents ?? [];
+  const texts = contents.filter(
+    content => content.category || content.title || content.description
   );
+  const attachments = contents.flatMap(content => content.attachments);
+  const files = useOpenAttachment(course.serviceId, attachments, {
+    module: t("modules.cours"),
+    subject: course.label,
+    date: course.from,
+  });
   const length = (course.to.getTime() - course.from.getTime()) / 60_000;
   const ongoing =
     course.status !== "canceled" && now >= course.from && now < course.to;
@@ -91,31 +95,27 @@ export function CourseDetail({
           </Section>
         }
         wide={
-          course.contents &&
-          course.contents.length > 0 && (
-            <Section title={t("cours.contents")}>
-              <div className={styles.contents}>
-                {course.contents.map((content, index) => (
-                  <Fragment key={index}>
-                    {(content.category ||
-                      content.title ||
-                      content.description) && (
-                      <Card className={styles.contentCard}>
+          (texts.length > 0 || attachments.length > 0) && (
+            <>
+              {texts.length > 0 && (
+                <Section title={t("cours.contents")}>
+                  <div className={styles.contents}>
+                    {texts.map((content, index) => (
+                      <Card key={index} className={styles.contentCard}>
                         {content.category && <small>{content.category}</small>}
                         {content.title && <strong>{content.title}</strong>}
                         {content.description && <p>{content.description}</p>}
                       </Card>
-                    )}
-                    {content.attachments.length > 0 && (
-                      <AttachmentList
-                        attachments={content.attachments}
-                        {...files}
-                      />
-                    )}
-                  </Fragment>
-                ))}
-              </div>
-            </Section>
+                    ))}
+                  </div>
+                </Section>
+              )}
+              {attachments.length > 0 && (
+                <Section title={t("taches.attachments")}>
+                  <AttachmentList attachments={attachments} {...files} />
+                </Section>
+              )}
+            </>
           )
         }
       >
