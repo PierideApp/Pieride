@@ -10,7 +10,7 @@ La coquille de l'application.
   - `WindowControls.tsx` : réduire, agrandir, fermer sous Windows et Linux (la fenêtre n'a pas de décorations).
   - `NotFound.tsx` : adresse inconnue ou module caché pour le compte.
   - `CommandPalette.tsx` : palette de commandes (`Ctrl/⌘ K`) : aller à un module, ouvrir une tâche, une note, un cours ou une actualité déjà en base (`paletteSearch.ts`), une section des Paramètres, synchroniser, changer de compte.
-  - `DetailPanel.tsx` : panneau détail à droite, ouvert par une page via `stores/detail.ts`.
+  - `DetailPanel.tsx` : panneau détail à droite, ouvert par une page via `stores/detail.ts`. `DetailModal.tsx` : le même détail en fenêtre au centre, au choix dans Paramètres > Fonctionnalités. `DetailHeader.tsx` : leur en-tête commun.
   - `layout.module.scss` : les styles de tout le cadre.
 - `onboarding/` : le premier lancement (maquettes `01-premier-lancement`). `Onboarding.tsx` mène les étapes : `Welcome`, `ProfileStep` (qui es-tu ?), `ServiceStep`, `OfflineAccountStep`. Seul le compte hors ligne se crée pour l'instant.
 - `settings/` : les Paramètres en plein écran (`Ctrl/⌘ ,`), catégories à gauche, `Échap` pour fermer.

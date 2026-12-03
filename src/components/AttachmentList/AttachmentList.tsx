@@ -108,15 +108,22 @@ export function AttachmentList({
       </span>
     );
   };
-  const end = (attachment: Attachment) =>
-    attachment.url === opening ? (
-      <Spinner label={t("attachmentList.opening")} />
-    ) : (
-      open &&
-      attachment.kind === "link" && (
-        <ExternalLink size={16} className={styles.end} aria-hidden="true" />
-      )
+  const end = (attachment: Attachment) => {
+    if (attachment.url === opening) {
+      return <Spinner label={t("attachmentList.opening")} />;
+    }
+    if (!open || attachment.kind !== "link") {
+      return null;
+    }
+    const arrow = (
+      <ExternalLink size={16} className={styles.end} aria-hidden="true" />
     );
+    return variant === "rows" && onSave ? (
+      <span className={styles.action}>{arrow}</span>
+    ) : (
+      arrow
+    );
+  };
   // Dans la ligne ou la tuile, mais hors du bouton qui ouvre : un bouton ne peut pas en contenir un autre.
   const action = (attachment: Attachment) => {
     if (attachment.kind !== "file" || !onSave) {
