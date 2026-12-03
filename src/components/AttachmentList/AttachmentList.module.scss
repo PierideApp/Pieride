@@ -58,7 +58,7 @@
   background: none;
   cursor: pointer;
 
-  &:hover:not(:disabled) {
+  &:enabled:hover {
     color: var(--color-text);
     background: var(--color-fill);
   }
