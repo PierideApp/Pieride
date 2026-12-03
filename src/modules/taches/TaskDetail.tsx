@@ -1,4 +1,4 @@
-// Détail d'un devoir dans le panneau de droite (maquette 04-taches/02-tableau-detail,
+// Détail d'un devoir (maquette 04-taches/02-tableau-detail,
 // `task_inspector`) : état (Espace le change), consigne, pièces jointes, date et enseignant.
 // Relu dans la base à chaque synchro : il suit le devoir coché depuis le tableau.
 import { Calendar, Check, User } from "@getpapillon/papicons";
@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 
 import { AttachmentList } from "@/components/AttachmentList/AttachmentList";
 import { Card } from "@/components/Card/Card";
+import { DetailColumns } from "@/components/DetailColumns/DetailColumns";
 import { Section } from "@/components/Section/Section";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { capitalize, useDateFormats } from "@/hooks/useFormats";
@@ -62,7 +63,7 @@ export function TaskDetail({
         event.key === " " &&
         !event.repeat &&
         !isTyping(event.target) &&
-        !document.querySelector("dialog[open]")
+        !document.querySelector("dialog[open]:not([data-detail-modal])")
       ) {
         event.preventDefault();
         void toggle(item);
@@ -82,74 +83,84 @@ export function TaskDetail({
 
   return (
     <div className={styles.detail} style={subjectStyle(item.color)}>
-      <Section title={t("taches.state")}>
-        <Card className={styles.stateCard}>
-          <TaskCheck
-            item={item}
-            size={24}
-            busy={pending === item.id}
-            onToggle={toggle}
-          />
-          <strong>{t(item.done ? "taches.done" : "taches.notDone")}</strong>
-          <kbd className={styles.kbd}>{t("taches.space")}</kbd>
-          <button
-            type="button"
-            className={styles.softButton}
-            disabled={pending === item.id}
-            onClick={() => void toggle(item)}
-          >
-            {!item.done && <Check size={16} aria-hidden="true" />}
-            {t(item.done ? "taches.markTodo" : "taches.done")}
-          </button>
-        </Card>
-        {error && (
-          <p className={styles.error} role="alert">
-            {t(error)}
-          </p>
-        )}
-      </Section>
-      <Section title={t("taches.description")}>
-        <Card className={styles.descriptionCard}>
-          <p>{item.content}</p>
-        </Card>
-      </Section>
-      {item.attachments.length > 0 && (
-        <Section title={t("taches.attachments")}>
-          <AttachmentList attachments={item.attachments} {...files} />
-        </Section>
-      )}
-      <Section title={t("taches.information")}>
-        <Card rows>
-          {item.givenAt && (
+      <DetailColumns
+        asideFirst
+        aside={
+          <Section title={t("taches.state")}>
+            <Card className={styles.stateCard}>
+              <TaskCheck
+                item={item}
+                size={24}
+                busy={pending === item.id}
+                onToggle={toggle}
+              />
+              <strong>{t(item.done ? "taches.done" : "taches.notDone")}</strong>
+              <kbd className={styles.kbd}>{t("taches.space")}</kbd>
+              <button
+                type="button"
+                className={styles.softButton}
+                disabled={pending === item.id}
+                onClick={() => void toggle(item)}
+              >
+                {!item.done && <Check size={16} aria-hidden="true" />}
+                {t(item.done ? "taches.markTodo" : "taches.done")}
+              </button>
+            </Card>
+            {error && (
+              <p className={styles.error} role="alert">
+                {t(error)}
+              </p>
+            )}
+          </Section>
+        }
+        wide={
+          <>
+            <Section title={t("taches.description")}>
+              <Card className={styles.descriptionCard}>
+                <p>{item.content}</p>
+              </Card>
+            </Section>
+            {item.attachments.length > 0 && (
+              <Section title={t("taches.attachments")}>
+                <AttachmentList attachments={item.attachments} {...files} />
+              </Section>
+            )}
+          </>
+        }
+      >
+        <Section title={t("taches.information")}>
+          <Card rows>
+            {item.givenAt && (
+              <SettingRow
+                icon={Calendar}
+                tone="subject"
+                title={t("taches.givenAt")}
+                value={capitalize(
+                  formats.longDate.format(item.givenAt),
+                  formats.locale
+                )}
+              />
+            )}
+            {teacher && (
+              <SettingRow
+                icon={User}
+                tone="subject"
+                title={t("cours.teacher")}
+                value={teacher}
+              />
+            )}
             <SettingRow
               icon={Calendar}
               tone="subject"
-              title={t("taches.givenAt")}
+              title={t("taches.dueAt")}
               value={capitalize(
-                formats.longDate.format(item.givenAt),
+                formats.longDate.format(item.dueAt),
                 formats.locale
               )}
             />
-          )}
-          {teacher && (
-            <SettingRow
-              icon={User}
-              tone="subject"
-              title={t("cours.teacher")}
-              value={teacher}
-            />
-          )}
-          <SettingRow
-            icon={Calendar}
-            tone="subject"
-            title={t("taches.dueAt")}
-            value={capitalize(
-              formats.longDate.format(item.dueAt),
-              formats.locale
-            )}
-          />
-        </Card>
-      </Section>
+          </Card>
+        </Section>
+      </DetailColumns>
     </div>
   );
 }
