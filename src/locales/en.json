@@ -40,7 +40,7 @@
     "switchAccount": "Switch account"
   },
   "sync": {
-    "never": "Not synced yet",
+    "never": "Never synced yet",
     "running": "Syncing…",
     "failed": "Sync failed",
     "partial": "Partly synced {{when}}",
@@ -81,12 +81,12 @@
       "text": "Your session couldn't be renewed"
     },
     "disabled": {
-      "title": "{{service}} denies access to your account",
-      "text": "Contact your school"
+      "title": "{{service}} has refused access to your account",
+      "text": "Contact your school's administrator if you think this is a mistake"
     },
     "notification": {
       "title": "Sign in to {{service}} again",
-      "body": "{{name}}'s data is no longer updated. Open Piéride to sign in again."
+      "body": "{{name}}'s data will no longer be updated until you open Piéride to sign in again."
     }
   },
   "tray": {
@@ -961,7 +961,7 @@
       "parent": "Parent",
       "teacher": "Teacher",
       "unavailableTitle": "Piéride isn't available for you yet.",
-      "unavailableText": "Parent and teacher accounts don't work with Piéride for now. You can create an offline account to try the app.",
+      "unavailableText": "Parent and teacher accounts don't work with Piéride yet. You can create an offline account to try the app.",
       "other": "Pick another profile",
       "offline": "Create an offline account"
     },
