@@ -80,11 +80,12 @@ jobs:
             os: windows-11-arm
             target: aarch64-pc-windows-msvc
             bundles: nsis
-          - name: macOS universel
-            os: macos-latest
-            target: universal-apple-darwin
-            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
-            bundles: app,dmg
+          # macOS désactivé pour gagner du temps de build : décommenter pour le réactiver
+          # - name: macOS universel
+          #   os: macos-latest
+          #   target: universal-apple-darwin
+          #   rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+          #   bundles: app,dmg
           # 22.04 : glibc plus ancienne, l'AppImage tourne sur plus de distributions
           - name: Linux x64
             os: ubuntu-22.04
