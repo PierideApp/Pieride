@@ -16,7 +16,7 @@
   <a href="https://github.com/PierideApp/Pieride/wiki"><img src=".github/assets/readme/bouton-documentation.png" alt="Documentation" height="44" /></a>
 </p>
 
-> Piéride est en cours de développement : il n'y a pas encore de version à télécharger, et les aperçus ci-dessous viennent des maquettes.
+> Piéride est en cours de développement : Actuellement nous sommes en bêta jusqu'à l'intégration des features complète de la v1.
 
 <br />
 
