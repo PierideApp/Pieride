@@ -35,6 +35,7 @@ type MarkScalar = string | number | null;
 interface MarkSubjectPayload {
   discipline?: string | null;
   codeMatiere?: string | null;
+  coef?: MarkScalar;
   moyenne?: MarkScalar;
   moyenneClasse?: MarkScalar;
   moyenneMin?: MarkScalar;
@@ -323,6 +324,33 @@ async function inlineProtectedNewsImages(
   return result + html.slice(offset);
 }
 
+function decodeEcoledirecteText(value: string): string {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  if (
+    normalized.length < 8 ||
+    normalized.length % 4 !== 0 ||
+    !/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)
+  ) {
+    return value;
+  }
+  try {
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(
+      Uint8Array.from(atob(normalized), character => character.charCodeAt(0))
+    );
+    const hasControl = [...decoded].some(character => {
+      const code = character.codePointAt(0)!;
+      return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+    });
+    return hasControl ? value : decoded;
+  } catch {
+    return value;
+  }
+}
+
+function readableText(value?: string | null): string | undefined {
+  return value ? decodeEcoledirecteText(value) : undefined;
+}
+
 function parseNumber(value?: string | number | null): number | undefined {
   if (typeof value === "number") {
     return Number.isFinite(value) ? value : undefined;
@@ -331,7 +359,7 @@ function parseNumber(value?: string | number | null): number | undefined {
     return undefined;
   }
   const parsed = Number.parseFloat(
-    value.trim().replace(/\s/g, "").replace(",", ".")
+    decodeEcoledirecteText(value.trim()).replace(/\s/g, "").replace(",", ".")
   );
   return Number.isFinite(parsed) ? parsed : undefined;
 }
@@ -410,6 +438,7 @@ function isMarkSubject(value: unknown): value is MarkSubjectPayload {
     isRecord(value) &&
     isOptionalString(value.discipline) &&
     isOptionalString(value.codeMatiere) &&
+    isOptionalMarkScalar(value.coef) &&
     isOptionalMarkScalar(value.moyenne) &&
     isOptionalMarkScalar(value.moyenneClasse) &&
     isOptionalMarkScalar(value.moyenneMin) &&
@@ -504,14 +533,60 @@ function toSubjectAverage(subject: MarkSubjectPayload): SubjectAverage {
   const min = parseNumber(subject.moyenneMin);
   const max = parseNumber(subject.moyenneMax);
   return {
-    subjectId: subject.codeMatiere || subject.discipline || "Autre",
-    subject: subject.discipline || subject.codeMatiere || "Matière",
+    subjectId:
+      readableText(subject.codeMatiere) ||
+      readableText(subject.discipline) ||
+      "Autre",
+    subject:
+      readableText(subject.discipline) ||
+      readableText(subject.codeMatiere) ||
+      "Matière",
     outOf: 20,
     ...(student !== undefined && { student }),
     ...(classAverage !== undefined && { classAverage }),
     ...(min !== undefined && { min }),
     ...(max !== undefined && { max }),
   };
+}
+
+function overallAverage(
+  value: MarkScalar | undefined,
+  subjects: MarkSubjectPayload[] | null | undefined
+): number | undefined {
+  const reported = parseNumber(value);
+  if (reported === undefined || !subjects || subjects.length < 2) {
+    return reported;
+  }
+  const averages = subjects.map(subject => ({
+    average: parseNumber(subject.moyenne),
+    coefficient: parseNumber(subject.coef) ?? 1,
+  }));
+  if (
+    averages.some(
+      ({ average, coefficient }) => average === undefined || coefficient <= 0
+    )
+  ) {
+    return reported;
+  }
+  const values = averages.flatMap(({ average }) =>
+    average === undefined ? [] : [average]
+  );
+  if (
+    reported >= Math.min(...values) - 0.01 &&
+    reported <= Math.max(...values) + 0.01
+  ) {
+    return reported;
+  }
+  const weight = averages.reduce(
+    (sum, subject) => sum + subject.coefficient,
+    0
+  );
+  return (
+    averages.reduce(
+      (sum, subject) => sum + subject.average! * subject.coefficient,
+      0
+    ) / weight
+  );
 }
 
 function toGrade(grade: MarkPayload, periodId: string): Grade | null {
@@ -524,12 +599,17 @@ function toGrade(grade: MarkPayload, periodId: string): Grade | null {
   const min = parseNumber(grade.minClasse);
   const max = parseNumber(grade.maxClasse);
   const status = typeof grade.valeur === "string" ? grade.valeur.trim() : "";
+  const codeMatiere = readableText(grade.codeMatiere);
+  const libelleMatiere = readableText(grade.libelleMatiere);
   return {
     id: `${periodId}-${grade.id}`,
-    subjectId: grade.codeMatiere || grade.libelleMatiere || "Autre",
-    subject: grade.libelleMatiere || grade.codeMatiere || "Autre",
+    subjectId: codeMatiere || libelleMatiere || "Autre",
+    subject: libelleMatiere || codeMatiere || "Autre",
     periodId,
-    title: grade.devoir?.trim() || grade.commentaire?.trim() || "Note",
+    title:
+      readableText(grade.devoir)?.trim() ||
+      readableText(grade.commentaire)?.trim() ||
+      "Note",
     date,
     ...(value !== undefined ? { value } : { status: status || "Non notée" }),
     outOf: numberOrTwenty(grade.noteSur),
@@ -853,7 +933,10 @@ export function ecoledirecteCapabilities(session: EcoledirecteSession) {
         return date !== undefined && date >= period.start && date <= period.end;
       });
       const report = record?.ensembleMatieres;
-      const student = parseNumber(report?.moyenneGenerale);
+      const student = overallAverage(
+        report?.moyenneGenerale,
+        report?.disciplines
+      );
       const classAverage = parseNumber(report?.moyenneClasse);
       return {
         grades: relevant.flatMap(grade => toGrade(grade, period.id) ?? []),
