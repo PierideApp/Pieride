@@ -9,6 +9,36 @@
   color: var(--color-error);
   background: var(--color-error-bg);
 
+  // Couleurs fixes par type : jamais la couleur d'accent personnalisable,
+  // et l'orange `warning` reste réservé à un fichier manquant.
+  &[data-type="link"],
+  &[data-type="word"] {
+    color: var(--brand-500);
+    background: var(--color-info-bg);
+  }
+
+  &[data-type="spreadsheet"] {
+    color: var(--color-success);
+    background: var(--color-success-bg);
+  }
+
+  &[data-type="presentation"],
+  &[data-type="image"] {
+    color: var(--color-info);
+    background: var(--color-info-bg);
+  }
+
+  &[data-type="code"] {
+    color: var(--color-code);
+    background: var(--color-code-bg);
+  }
+
+  &[data-type="archive"] {
+    color: var(--color-text-2);
+    background: var(--color-fill);
+  }
+
+  // Après les types, à spécificité égale : un fichier effacé passe en orange quel que soit son type.
   &[data-missing] {
     color: var(--color-warning);
     background: var(--color-warning-bg);
