@@ -141,6 +141,7 @@ export type FileModule =
 export interface Placement {
   module: string;
   subject?: string;
+  folders?: readonly string[];
   date: Date;
 }
 
@@ -149,6 +150,7 @@ interface FoundFile {
   attachment: Attachment;
   module: FileModule;
   subject?: string;
+  folders?: string[];
   date: Date;
 }
 
@@ -317,6 +319,104 @@ export class AccountManager {
       })
     );
     return lists.flat();
+  }
+
+  async uploadCloudFile(
+    accountId: string,
+    file: File,
+    folders: readonly string[]
+  ): Promise<void> {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(
+        and(
+          eq(services.accountId, accountId),
+          eq(services.kind, "ecoledirecte")
+        )
+      );
+    if (!service) {
+      throw new UnsupportedService("Aucun compte ÉcoleDirecte lié");
+    }
+    const methods = (await this.plugin(service)).capabilities.FILES;
+    if (!methods?.uploadToCloud) {
+      throw new UnsupportedService(
+        "Le Cloud ÉcoleDirecte n'est pas disponible"
+      );
+    }
+    await methods.uploadToCloud(file, folders);
+    this.fileLists.delete(service.id);
+  }
+
+  async cloudStorage(accountId: string) {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(
+        and(
+          eq(services.accountId, accountId),
+          eq(services.kind, "ecoledirecte")
+        )
+      );
+    if (!service) {
+      return undefined;
+    }
+    return (await this.plugin(service)).capabilities.FILES?.getCloudStorage?.();
+  }
+
+  async createCloudFolder(
+    accountId: string,
+    name: string,
+    folders: readonly string[]
+  ): Promise<void> {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(
+        and(
+          eq(services.accountId, accountId),
+          eq(services.kind, "ecoledirecte")
+        )
+      );
+    if (!service) {
+      throw new UnsupportedService("Aucun compte ÉcoleDirecte lié");
+    }
+    const method = (await this.plugin(service)).capabilities.FILES
+      ?.createCloudFolder;
+    if (!method) {
+      throw new UnsupportedService(
+        "La création de dossier Cloud est indisponible"
+      );
+    }
+    await method(name, folders);
+    this.fileLists.delete(service.id);
+  }
+
+  async deleteCloudFile(
+    accountId: string,
+    attachment: Attachment
+  ): Promise<void> {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(
+        and(
+          eq(services.accountId, accountId),
+          eq(services.kind, "ecoledirecte")
+        )
+      );
+    if (!service) {
+      throw new UnsupportedService("Aucun compte ÉcoleDirecte lié");
+    }
+    const method = (await this.plugin(service)).capabilities.FILES
+      ?.deleteCloudFile;
+    if (!method) {
+      throw new UnsupportedService(
+        "La suppression dans le Cloud est indisponible"
+      );
+    }
+    await method(attachment);
+    this.fileLists.delete(service.id);
   }
 
   /**
@@ -706,7 +806,7 @@ export class AccountManager {
   async saveAttachment(
     serviceId: string,
     attachment: Attachment,
-    { module, subject, date }: Placement
+    { module, subject, folders, date }: Placement
   ): Promise<void> {
     const bytes = await this.downloadAttachment(serviceId, attachment);
     const [owner] = await this.db
@@ -720,7 +820,7 @@ export class AccountManager {
         account || serviceId,
         schoolYear(date),
         module,
-        ...(subject ? [subject] : []),
+        ...(folders ?? (subject ? [subject] : [])),
       ],
       attachment.name,
       bytes,
@@ -860,7 +960,7 @@ export class AccountManager {
       const labels = new Map(
         chosen.map(row => [row.name, row.displayName ?? row.name])
       );
-      for (const { attachment, module, subject, date } of files) {
+      for (const { attachment, module, subject, folders, date } of files) {
         if (await this.downloaded(id, attachment)) {
           continue;
         }
@@ -868,6 +968,7 @@ export class AccountManager {
           await this.saveAttachment(id, attachment, {
             module: modules[module] ?? module,
             subject: subject && (labels.get(subject) ?? subject),
+            folders,
             date,
           });
           saved = true;
@@ -1461,10 +1562,11 @@ export class AccountManager {
     found?.push(
       ...files
         .filter(({ attachment }) => attachment.kind === "file")
-        .map(({ attachment, module, subject, date }) => ({
+        .map(({ attachment, module, subject, path, date }) => ({
           attachment,
           module,
           subject,
+          folders: path,
           date,
         }))
     );

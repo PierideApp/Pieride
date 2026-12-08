@@ -69,6 +69,15 @@
   }
 }
 
+.delete {
+  color: var(--color-error);
+
+  &:hover:not(:disabled) {
+    color: var(--color-error);
+    background: var(--color-error-bg);
+  }
+}
+
 // En tuiles, sous le texte d'une actualité (maquette 06-vie-scolaire/01-actualites).
 .tiles {
   display: flex;

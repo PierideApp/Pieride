@@ -11,6 +11,7 @@ import {
   Folder,
   Link,
   Paper,
+  Trash,
 } from "@getpapillon/papicons";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,7 +47,9 @@ export function AttachmentList({
   opening,
   onSave,
   onReveal,
+  onDelete,
   saving,
+  deleting,
   saved,
   error,
   metadata,
@@ -59,7 +62,9 @@ export function AttachmentList({
   opening?: string;
   onSave?: (attachment: Attachment) => void;
   onReveal?: (attachment: Attachment) => void;
+  onDelete?: (attachment: Attachment) => void;
   saving?: string;
+  deleting?: string;
   /** Les fichiers téléchargés, par adresse. */
   saved?: ReadonlyMap<string, SavedFile>;
   /** L'échec de la dernière ouverture, affiché s'il concerne une pièce jointe de la liste. */
@@ -69,6 +74,8 @@ export function AttachmentList({
 }) {
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState<Attachment | null>(null);
+  const [confirmingDeletion, setConfirmingDeletion] =
+    useState<Attachment | null>(null);
   const open =
     onOpen &&
     ((attachment: Attachment) =>
@@ -162,6 +169,26 @@ export function AttachmentList({
       </button>
     );
   };
+  const deleteAction = (attachment: Attachment) => {
+    if (attachment.kind !== "file" || !onDelete) {
+      return null;
+    }
+    return attachment.url === deleting ? (
+      <span className={styles.action}>
+        <Spinner label={t("attachmentList.deleting")} />
+      </span>
+    ) : (
+      <button
+        type="button"
+        className={`${styles.action} ${styles.delete}`}
+        aria-label={t("attachmentList.delete")}
+        title={t("attachmentList.delete")}
+        onClick={() => setConfirmingDeletion(attachment)}
+      >
+        <Trash size={16} />
+      </button>
+    );
+  };
   const failed =
     error && attachments.some(attachment => attachment.url === error.url);
 
@@ -183,6 +210,7 @@ export function AttachmentList({
                 {end(attachment)}
               </SettingRow>
               {action(attachment)}
+              {deleteAction(attachment)}
             </div>
           ))}
         </Card>
@@ -204,6 +232,7 @@ export function AttachmentList({
                 {end(attachment)}
               </button>
               {action(attachment)}
+              {deleteAction(attachment)}
             </li>
           ))}
         </ul>
@@ -230,6 +259,23 @@ export function AttachmentList({
       >
         <p className={styles.address}>{confirming?.url}</p>
       </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmingDeletion !== null}
+        title={t("attachmentList.deleteTitle")}
+        text={t("attachmentList.deleteText", {
+          name: confirmingDeletion?.name ?? "",
+        })}
+        confirm={t("attachmentList.delete")}
+        danger
+        busy={confirmingDeletion?.url === deleting}
+        onConfirm={() => {
+          if (confirmingDeletion) {
+            onDelete?.(confirmingDeletion);
+          }
+          setConfirmingDeletion(null);
+        }}
+        onCancel={() => setConfirmingDeletion(null)}
+      />
     </>
   );
 }

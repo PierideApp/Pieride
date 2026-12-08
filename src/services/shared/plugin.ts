@@ -9,6 +9,7 @@ import type {
   Booking,
   CanteenMenu,
   CanteenTransaction,
+  CloudStorage,
   Course,
   DownloadableFile,
   FileModule,
@@ -54,6 +55,10 @@ export interface CapabilityMethods {
     getDownloadableFiles(
       modules: readonly FileModule[]
     ): Promise<DownloadableFile[]>;
+    getCloudStorage?(): Promise<CloudStorage | undefined>;
+    uploadToCloud?(file: File, folders: readonly string[]): Promise<void>;
+    createCloudFolder?(name: string, folders: readonly string[]): Promise<void>;
+    deleteCloudFile?(attachment: Attachment): Promise<void>;
   };
   CANTEEN_MENU: {
     getWeeklyCanteenMenu(weekStart: Date): Promise<CanteenMenu[]>;
