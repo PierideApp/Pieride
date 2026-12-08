@@ -61,6 +61,10 @@ function records<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
 
+function documentName(name: string): string {
+  return /\.[a-z0-9]{1,8}$/i.test(name) ? name : `${name}.pdf`;
+}
+
 function cloudNodes(value: unknown): CloudNode[] {
   if (Array.isArray(value)) {
     return value as CloudNode[];
@@ -123,7 +127,8 @@ async function cloudFiles(
           node.isLoaded === false || !node.children
             ? await readNodes(node.id)
             : node.children;
-        await visit(children, [...parents, node.libelle || "Dossier"]);
+        const name = node.libelle?.trim() || "Dossier";
+        await visit(children, name === "/" ? parents : [...parents, name]);
         continue;
       }
       if (node.type !== "file" || !node.id || !node.libelle || node.url) {
@@ -210,7 +215,7 @@ export async function getEcoledirecteFiles(
     return [
       {
         attachment: attachment(
-          document.libelle,
+          documentName(document.libelle),
           `ecoledirecte:document:${category}:${document.id}`,
           "document",
           String(document.id)
