@@ -3,13 +3,19 @@ import { Client } from "@blockshub/blocksdirecte";
 import { resizeImage } from "@/lib/image";
 
 import { AuthenticationError } from "../shared/errors";
-import type { FileModule } from "../shared/models";
+import type { Attachment, FileModule } from "../shared/models";
 import type { ConnectService } from "../shared/plugin";
 import {
   downloadEcoledirecteAttachment,
   ecoledirecteCapabilities,
 } from "./data";
-import { getEcoledirecteFiles } from "./files";
+import {
+  createEcoledirecteFolder,
+  deleteEcoledirecteCloudFile,
+  getEcoledirecteCloudStorage,
+  getEcoledirecteFiles,
+  uploadEcoledirecteFile,
+} from "./files";
 import { EcoledirecteSession, parseEcoledirecteSecret } from "./session";
 
 /** Service ÉcoleDirecte branché sur l'AccountManager et ses tables hors ligne. */
@@ -29,6 +35,13 @@ export const connectEcoledirecte: ConnectService = async (
     FILES: {
       getDownloadableFiles: (modules: readonly FileModule[]) =>
         getEcoledirecteFiles(session, modules),
+      getCloudStorage: () => getEcoledirecteCloudStorage(session),
+      uploadToCloud: (file: File, folders: readonly string[]) =>
+        uploadEcoledirecteFile(session, file, folders),
+      createCloudFolder: (name: string, folders: readonly string[]) =>
+        createEcoledirecteFolder(session, name, folders),
+      deleteCloudFile: (attachment: Attachment) =>
+        deleteEcoledirecteCloudFile(session, attachment),
     },
   };
   return {

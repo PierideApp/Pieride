@@ -1,5 +1,6 @@
 import type {
   Attachment,
+  CloudStorage,
   DownloadableFile,
   FileModule,
 } from "../shared/models";
@@ -13,6 +14,8 @@ interface CloudNode {
   libelle?: string;
   date?: string;
   id?: string;
+  taille?: number;
+  quota?: number;
   isLoaded?: boolean;
   children?: CloudNode[];
   url?: string;
@@ -58,6 +61,15 @@ function records<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : [];
 }
 
+function cloudNodes(value: unknown): CloudNode[] {
+  if (Array.isArray(value)) {
+    return value as CloudNode[];
+  }
+  return typeof value === "object" && value !== null
+    ? [value as CloudNode]
+    : [];
+}
+
 function attachment(
   name: string,
   key: string,
@@ -100,7 +112,7 @@ async function cloudFiles(
     value: unknown,
     parents: string[] = []
   ): Promise<void> => {
-    const nodes = records<CloudNode>(value);
+    const nodes = cloudNodes(value);
     for (const node of nodes) {
       if (node.type === "folder") {
         if (!node.id || visited.has(node.id)) {
@@ -228,4 +240,85 @@ export async function getEcoledirecteFiles(
   }
 
   return [...documentFiles, ...cloud, ...workspaceFiles];
+}
+
+export async function uploadEcoledirecteFile(
+  session: EcoledirecteSession,
+  file: File,
+  folders: readonly string[]
+): Promise<void> {
+  const account = session.selectedAccount;
+  if (!account.codeOgec) {
+    throw new Error("Code établissement ÉcoleDirecte manquant");
+  }
+  const destination = [
+    `\\\\${account.codeOgec}\\E\\${account.id}`,
+    ...folders,
+  ].join("\\");
+  await session.uploadCloudFile(file, destination);
+}
+
+export async function getEcoledirecteCloudStorage(
+  session: EcoledirecteSession
+): Promise<CloudStorage | undefined> {
+  const value = await session.requestData<unknown>(
+    `/v3/cloud/E/${session.selectedAccount.id}.awp`,
+    {},
+    { profondeur: 0 }
+  );
+  const root = cloudNodes(value).find(
+    node => node.type === "folder" && node.libelle === "/"
+  );
+  const used = Number(root?.taille);
+  const quota = Number(root?.quota);
+  return Number.isFinite(used) && Number.isFinite(quota) && quota > 0
+    ? { used, quota }
+    : undefined;
+}
+
+export async function createEcoledirecteFolder(
+  session: EcoledirecteSession,
+  name: string,
+  folders: readonly string[]
+): Promise<void> {
+  const account = session.selectedAccount;
+  if (!account.codeOgec || !name.trim()) {
+    throw new Error("Nom de dossier ou code établissement manquant");
+  }
+  const parentNode = [
+    `\\\\${account.codeOgec}\\E\\${account.id}`,
+    ...folders,
+  ].join("\\");
+  await session.mutateData(`/v3/cloud/E/${account.id}.awp`, "post", {
+    parentNode: { id: parentNode },
+    libelle: name.trim(),
+    typeRessource: "folder",
+  });
+}
+
+export async function deleteEcoledirecteCloudFile(
+  session: EcoledirecteSession,
+  attachmentFile: Attachment
+): Promise<void> {
+  let ref: unknown;
+  try {
+    ref = JSON.parse(attachmentFile.ref ?? "");
+  } catch {
+    throw new Error("Référence de fichier Cloud invalide");
+  }
+  if (
+    typeof ref !== "object" ||
+    ref === null ||
+    !("source" in ref) ||
+    ref.source !== "cloud" ||
+    !("id" in ref) ||
+    typeof ref.id !== "string"
+  ) {
+    throw new Error("Référence de fichier Cloud invalide");
+  }
+  await session.mutateData(
+    `/v3/cloud/E/${session.selectedAccount.id}.awp`,
+    "delete",
+    { tabNodes: [{ id: ref.id }] }
+  );
 }

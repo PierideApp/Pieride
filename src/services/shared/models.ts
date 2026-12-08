@@ -60,6 +60,11 @@ export interface DownloadableFile {
   date: Date;
 }
 
+export interface CloudStorage {
+  used: number;
+  quota: number;
+}
+
 /** Une matière, telle que l'app l'affiche (nom, couleur et emoji choisis localement). */
 export interface Subject {
   /** Le nom donné par le service, qui identifie la matière. */

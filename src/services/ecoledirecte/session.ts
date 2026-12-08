@@ -382,6 +382,43 @@ export class EcoledirecteSession {
     }
   }
 
+  async mutateData(
+    path: string,
+    verb: "post" | "delete",
+    body: Record<string, unknown>
+  ): Promise<void> {
+    await this.ensureFresh();
+    const url = new URL(path, API_ORIGIN);
+    url.searchParams.set("verbe", verb);
+    url.searchParams.set("v", API_VERSION);
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        body: new URLSearchParams({ data: JSON.stringify(body) }),
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": API_USER_AGENT,
+          "X-Token": this.authToken,
+        },
+        redirect: "manual",
+      });
+      const payload: unknown = await response.json();
+      if (
+        !response.ok ||
+        typeof payload !== "object" ||
+        payload === null ||
+        !("code" in payload) ||
+        Number(payload.code) !== 200
+      ) {
+        throw new ServiceUnavailable(
+          "ÉcoleDirecte a refusé la modification du Cloud"
+        );
+      }
+    } catch (error) {
+      throw toEcoledirecteError(error);
+    }
+  }
+
   async getFileStream(
     file: EcoledirecteFileDownload
   ): Promise<ReadableStream<Uint8Array> | null> {
@@ -424,6 +461,43 @@ export class EcoledirecteSession {
     } catch (error) {
       throw toEcoledirecteError(error);
     }
+  }
+
+  async uploadCloudFile(file: File, destination: string): Promise<void> {
+    return this.run(async () => {
+      const url = new URL("/v3/televersement.awp", API_ORIGIN);
+      url.searchParams.set("verbe", "post");
+      url.searchParams.set("mode", "CLOUD");
+      url.searchParams.set("dest", destination);
+      url.searchParams.set("v", API_VERSION);
+      const body = new FormData();
+      body.append("file", file, file.name);
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          body,
+          headers: {
+            "User-Agent": API_USER_AGENT,
+            "X-Token": this.authToken,
+          },
+          redirect: "manual",
+        });
+        const payload: unknown = await response.json();
+        if (
+          !response.ok ||
+          typeof payload !== "object" ||
+          payload === null ||
+          !("code" in payload) ||
+          Number(payload.code) !== 200
+        ) {
+          throw new ServiceUnavailable(
+            "ÉcoleDirecte a refusé le téléversement du fichier"
+          );
+        }
+      } catch (error) {
+        throw toEcoledirecteError(error);
+      }
+    });
   }
 
   private async ensureFresh(): Promise<void> {
