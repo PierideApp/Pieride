@@ -21,6 +21,14 @@ const API_ORIGIN = "https://api.ecoledirecte.com";
 const API_VERSION = "8.0.0";
 const API_USER_AGENT =
   "BlocksDirecte/1.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EDMOBILE v8.0.0";
+const MAX_FILE_REDIRECTS = 5;
+
+const isEcoledirecteUrl = (url: URL) =>
+  url.protocol === "https:" &&
+  !url.username &&
+  !url.password &&
+  (url.hostname === "ecoledirecte.com" ||
+    url.hostname.endsWith(".ecoledirecte.com"));
 
 export interface EcoledirecteFileDownload {
   id: string;
@@ -103,11 +111,7 @@ export async function photoOf(
   codeOgec: string
 ): Promise<Blob | undefined> {
   const url = new URL(photoUrl, "https://www.ecoledirecte.com");
-  if (
-    url.protocol !== "https:" ||
-    (url.hostname !== "ecoledirecte.com" &&
-      !url.hostname.endsWith(".ecoledirecte.com"))
-  ) {
+  if (!isEcoledirecteUrl(url)) {
     throw new ServiceUnavailable("Adresse de photo ÉcoleDirecte invalide");
   }
   await allowInstance(url.origin);
@@ -423,7 +427,7 @@ export class EcoledirecteSession {
     file: EcoledirecteFileDownload
   ): Promise<ReadableStream<Uint8Array> | null> {
     await this.ensureFresh();
-    const url = new URL("/v3/telechargement.awp", API_ORIGIN);
+    let url = new URL("/v3/telechargement.awp", API_ORIGIN);
     url.searchParams.set("verbe", "get");
     url.searchParams.set("fichierId", file.id);
     if (file.type) {
@@ -434,30 +438,72 @@ export class EcoledirecteSession {
       url.searchParams.set("anneeArchive", file.archive);
     }
     url.searchParams.set("v", API_VERSION);
+    let method: "GET" | "POST" = "POST";
+    let body: URLSearchParams | undefined = new URLSearchParams({
+      data: JSON.stringify({ forceDownload: 0 }),
+    });
+    let sendToken = true;
     try {
-      const response = await fetch(url, {
-        method: "POST",
-        body: new URLSearchParams({
-          data: JSON.stringify({ forceDownload: 0 }),
-        }),
-        headers: {
+      for (let redirects = 0; redirects <= MAX_FILE_REDIRECTS; redirects++) {
+        if (url.origin !== API_ORIGIN) {
+          if (!isEcoledirecteUrl(url)) {
+            throw new ServiceUnavailable(
+              "ÉcoleDirecte a redirigé le téléchargement vers un domaine refusé"
+            );
+          }
+          await allowInstance(url.origin);
+        }
+        const headers = new Headers({
           "Content-Type": "application/x-www-form-urlencoded",
           "User-Agent": API_USER_AGENT,
-          "X-Token": this.authToken,
-        },
-        redirect: "manual",
-      });
-      const contentType = response.headers.get("content-type") ?? "";
-      if (
-        !response.ok ||
-        contentType.includes("application/json") ||
-        contentType.includes("text/html")
-      ) {
-        throw new ServiceUnavailable(
-          "ÉcoleDirecte a refusé le téléchargement du document"
-        );
+        });
+        if (sendToken) {
+          headers.set("X-Token", this.authToken);
+        }
+        const response = await fetch(url, {
+          method,
+          ...(body && { body }),
+          headers,
+          redirect: "manual",
+        });
+        if (response.status >= 300 && response.status < 400) {
+          const location = response.headers.get("location");
+          if (!location || redirects === MAX_FILE_REDIRECTS) {
+            throw new ServiceUnavailable(
+              "ÉcoleDirecte n'a pas terminé la redirection du téléchargement"
+            );
+          }
+          const target = new URL(location, url);
+          if (!isEcoledirecteUrl(target)) {
+            throw new ServiceUnavailable(
+              "ÉcoleDirecte a redirigé le téléchargement vers un domaine refusé"
+            );
+          }
+          if (target.origin !== url.origin) {
+            sendToken = false;
+          }
+          if ([301, 302, 303].includes(response.status)) {
+            method = "GET";
+            body = undefined;
+          }
+          url = target;
+          continue;
+        }
+        const contentType = response.headers.get("content-type") ?? "";
+        if (
+          !response.ok ||
+          contentType.includes("application/json") ||
+          contentType.includes("text/html")
+        ) {
+          throw new ServiceUnavailable(
+            "ÉcoleDirecte a refusé le téléchargement du document"
+          );
+        }
+        return response.body;
       }
-      return response.body;
+      throw new ServiceUnavailable(
+        "ÉcoleDirecte n'a pas terminé la redirection du téléchargement"
+      );
     } catch (error) {
       throw toEcoledirecteError(error);
     }
