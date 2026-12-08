@@ -123,7 +123,8 @@ async function cloudFiles(
           node.isLoaded === false || !node.children
             ? await readNodes(node.id)
             : node.children;
-        await visit(children, [...parents, node.libelle || "Dossier"]);
+        const name = node.libelle?.trim() || "Dossier";
+        await visit(children, name === "/" ? parents : [...parents, name]);
         continue;
       }
       if (node.type !== "file" || !node.id || !node.libelle || node.url) {
