@@ -225,6 +225,25 @@ export function downloadEcoledirecteAttachment(
   } catch {
     throw new ServiceUnavailable("Pièce jointe ÉcoleDirecte invalide");
   }
+  if (
+    isRecord(ref) &&
+    (ref.source === "cloud" || ref.source === "document") &&
+    typeof ref.id === "string" &&
+    ref.id.length > 0 &&
+    (ref.type === undefined || typeof ref.type === "string")
+  ) {
+    return session.run(async () => {
+      const stream = await session.getFileStream({
+        id: ref.id as string,
+        ...(typeof ref.type === "string" && { type: ref.type }),
+      });
+      const bytes = await streamToBytes(stream, MAX_ATTACHMENT_BYTES);
+      if (!bytes) {
+        throw new ServiceUnavailable("Document ÉcoleDirecte introuvable");
+      }
+      return bytes;
+    });
+  }
   const fileId = isRecord(ref) ? Number(ref.id) : NaN;
   const fileType = isRecord(ref) ? ref.type : undefined;
   if (
