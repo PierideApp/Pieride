@@ -31,7 +31,23 @@
     "taches": "Tâches",
     "notes": "Notes",
     "actualites": "Actualités",
-    "assiduite": "Assiduité"
+    "assiduite": "Assiduité",
+    "documents": "Documents",
+    "cloud": "Mon cloud",
+    "workspaces": "Espaces de travail"
+  },
+  "files": {
+    "search": "Rechercher un fichier",
+    "location": "Emplacement",
+    "folderCount_one": "{{count}} fichier",
+    "folderCount_other": "{{count}} fichiers",
+    "loading": "Chargement des fichiers…",
+    "viewAll": "Voir tous les docs",
+    "emptyTitle": "Aucun fichier",
+    "emptyText": "Les fichiers de cet espace apparaîtront ici après la synchronisation.",
+    "noResults": "Aucun fichier ne correspond à cette recherche.",
+    "errorTitle": "Les fichiers n'ont pas pu être chargés",
+    "errorText": "Vérifie ta connexion à ÉcoleDirecte, puis synchronise à nouveau."
   },
   "sidebar": {
     "label": "Navigation",
@@ -659,7 +675,12 @@
       },
       "autoDownload": {
         "title": "Télécharger les nouvelles pièces jointes",
-        "text": "Actualités, cours et tâches, dès leur arrivée, pour les ouvrir même hors ligne"
+        "text": "Actualités, cours et tâches ; documents, cloud et espaces de travail ÉcoleDirecte"
+      },
+      "downloadFolders": {
+        "documents": "Documents",
+        "cloud": "Mon cloud",
+        "workspaces": "Espaces de travail"
       },
       "sidebarAutoCollapse": {
         "title": "Replier automatiquement",

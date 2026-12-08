@@ -58,6 +58,7 @@ export function EcoleDirecteFlow({
   const wanted = syncedCapabilities(
     visibleModules(capabilitiesOf(["ecoledirecte"]), hidden)
   );
+  const syncSteps = SYNC_STEPS.filter(step => wanted.includes(step));
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [answer, setAnswer] = useState("");
@@ -119,7 +120,7 @@ export function EcoleDirecteFlow({
         throw failure;
       }
     }
-    for (const capability of SYNC_STEPS) {
+    for (const capability of syncSteps) {
       await accountManager.refresh(accountId, capability);
     }
     setCurrentAccount(accountId);

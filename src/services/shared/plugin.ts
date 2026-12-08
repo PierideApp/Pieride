@@ -10,6 +10,8 @@ import type {
   CanteenMenu,
   CanteenTransaction,
   Course,
+  DownloadableFile,
+  FileModule,
   Homework,
   LinkedService,
   News,
@@ -48,6 +50,11 @@ export interface CapabilityMethods {
     getAttendancePeriods(): Promise<Period[]>;
     getAttendanceForPeriod(period: Period): Promise<Attendance[]>;
   };
+  FILES: {
+    getDownloadableFiles(
+      modules: readonly FileModule[]
+    ): Promise<DownloadableFile[]>;
+  };
   CANTEEN_MENU: {
     getWeeklyCanteenMenu(weekStart: Date): Promise<CanteenMenu[]>;
   };
@@ -62,6 +69,8 @@ export interface CapabilityMethods {
 }
 
 export type Capability = keyof CapabilityMethods;
+export type FileSyncCapability = `FILES_${Uppercase<FileModule>}`;
+export type SyncCapability = Capability | FileSyncCapability;
 
 export interface SchoolServicePlugin {
   readonly kind: ServiceKind;
@@ -99,7 +108,14 @@ export const SERVICE_CAPABILITIES: Record<ServiceKind, readonly Capability[]> =
       "ATTENDANCE",
       "CANTEEN_MENU",
     ],
-    ecoledirecte: ["TIMETABLE", "HOMEWORK", "GRADES", "NEWS", "ATTENDANCE"],
+    ecoledirecte: [
+      "TIMETABLE",
+      "HOMEWORK",
+      "GRADES",
+      "NEWS",
+      "ATTENDANCE",
+      "FILES",
+    ],
     skolengo: ["TIMETABLE", "HOMEWORK", "GRADES", "NEWS", "ATTENDANCE"],
     appscho: ["TIMETABLE", "NEWS"],
     multi: ["TIMETABLE", "NEWS"],

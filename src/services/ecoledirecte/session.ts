@@ -17,6 +17,17 @@ import {
   ServiceUnavailable,
 } from "../shared/errors";
 
+const API_ORIGIN = "https://api.ecoledirecte.com";
+const API_VERSION = "8.0.0";
+const API_USER_AGENT =
+  "BlocksDirecte/1.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EDMOBILE v8.0.0";
+
+export interface EcoledirecteFileDownload {
+  id: string;
+  type?: string;
+  archive?: string;
+}
+
 /** Jeton de renouvellement et identifiant du profil, conservés uniquement dans le trousseau. */
 export interface EcoledirecteSecret {
   username: string;
@@ -323,6 +334,96 @@ export class EcoledirecteSession {
         ? photoOf(photo, this.authToken, account.codeOgec)
         : undefined;
     });
+  }
+
+  async requestData<T>(
+    path: string,
+    params: Record<string, string> = {},
+    body: Record<string, unknown> = {}
+  ): Promise<T> {
+    await this.ensureFresh();
+    const url = new URL(path, API_ORIGIN);
+    url.searchParams.set("verbe", "get");
+    url.searchParams.set("v", API_VERSION);
+    for (const [key, value] of Object.entries(params)) {
+      url.searchParams.set(key, value);
+    }
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        body: new URLSearchParams({ data: JSON.stringify(body) }),
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": API_USER_AGENT,
+          "X-Token": this.authToken,
+        },
+        redirect: "manual",
+      });
+      if (!response.ok) {
+        throw new ServiceUnavailable(
+          "ÉcoleDirecte n'a pas répondu pour récupérer les documents"
+        );
+      }
+      const payload: unknown = await response.json();
+      if (
+        typeof payload !== "object" ||
+        payload === null ||
+        !("code" in payload) ||
+        Number(payload.code) !== 200 ||
+        !("data" in payload)
+      ) {
+        throw new ServiceUnavailable(
+          "ÉcoleDirecte a refusé la récupération des documents"
+        );
+      }
+      return payload.data as T;
+    } catch (error) {
+      throw toEcoledirecteError(error);
+    }
+  }
+
+  async getFileStream(
+    file: EcoledirecteFileDownload
+  ): Promise<ReadableStream<Uint8Array> | null> {
+    await this.ensureFresh();
+    const url = new URL("/v3/telechargement.awp", API_ORIGIN);
+    url.searchParams.set("verbe", "get");
+    url.searchParams.set("fichierId", file.id);
+    if (file.type) {
+      url.searchParams.set("leTypeDeFichier", file.type);
+    }
+    if (file.archive) {
+      url.searchParams.set("archive", "true");
+      url.searchParams.set("anneeArchive", file.archive);
+    }
+    url.searchParams.set("v", API_VERSION);
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        body: new URLSearchParams({
+          data: JSON.stringify({ forceDownload: 0 }),
+        }),
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "User-Agent": API_USER_AGENT,
+          "X-Token": this.authToken,
+        },
+        redirect: "manual",
+      });
+      const contentType = response.headers.get("content-type") ?? "";
+      if (
+        !response.ok ||
+        contentType.includes("application/json") ||
+        contentType.includes("text/html")
+      ) {
+        throw new ServiceUnavailable(
+          "ÉcoleDirecte a refusé le téléchargement du document"
+        );
+      }
+      return response.body;
+    } catch (error) {
+      throw toEcoledirecteError(error);
+    }
   }
 
   private async ensureFresh(): Promise<void> {
