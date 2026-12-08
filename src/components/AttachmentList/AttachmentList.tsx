@@ -12,7 +12,7 @@ import {
   Link,
   Paper,
 } from "@getpapillon/papicons";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/Card/Card";
@@ -49,6 +49,7 @@ export function AttachmentList({
   saving,
   saved,
   error,
+  metadata,
 }: {
   attachments: readonly Attachment[];
   variant?: "rows" | "tiles";
@@ -63,6 +64,8 @@ export function AttachmentList({
   saved?: ReadonlyMap<string, SavedFile>;
   /** L'échec de la dernière ouverture, affiché s'il concerne une pièce jointe de la liste. */
   error?: { url: string; message: string };
+  /** Une date ou autre précision propre à chaque fichier. */
+  metadata?: (attachment: Attachment) => ReactNode;
 }) {
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState<Attachment | null>(null);
@@ -73,21 +76,29 @@ export function AttachmentList({
         ? setConfirming(attachment)
         : onOpen(attachment));
   const detail = (attachment: Attachment) => {
+    let text: ReactNode;
     if (attachment.kind === "link") {
-      return `${t("attachmentList.link")} · ${siteOf(attachment.url)}`;
+      text = `${t("attachmentList.link")} · ${siteOf(attachment.url)}`;
+    } else {
+      const type = typeOf(attachment.name) ?? t("attachmentList.file");
+      const file = saved?.get(attachment.url);
+      text = file ? (
+        <span title={file.location}>
+          {type} ·{" "}
+          {file.location
+            ? t("attachmentList.savedIn", { folder: file.folders.join(" › ") })
+            : t("attachmentList.missing")}
+        </span>
+      ) : (
+        type
+      );
     }
-    const type = typeOf(attachment.name) ?? t("attachmentList.file");
-    const file = saved?.get(attachment.url);
-    if (!file) {
-      return type;
-    }
+    const extra = metadata?.(attachment);
     return (
-      <span title={file.location}>
-        {type} ·{" "}
-        {file.location
-          ? t("attachmentList.savedIn", { folder: file.folders.join(" › ") })
-          : t("attachmentList.missing")}
-      </span>
+      <>
+        {extra && <>{extra} · </>}
+        {text}
+      </>
     );
   };
   const icon = (attachment: Attachment) => {

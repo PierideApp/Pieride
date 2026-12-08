@@ -31,7 +31,23 @@
     "taches": "Tasks",
     "notes": "Grades",
     "actualites": "News",
-    "assiduite": "Attendance"
+    "assiduite": "Attendance",
+    "documents": "Documents",
+    "cloud": "My cloud",
+    "workspaces": "Workspaces"
+  },
+  "files": {
+    "search": "Search files",
+    "location": "Location",
+    "folderCount_one": "{{count}} file",
+    "folderCount_other": "{{count}} files",
+    "loading": "Loading files…",
+    "viewAll": "See all documents",
+    "emptyTitle": "No files",
+    "emptyText": "Files from this space will appear here after syncing.",
+    "noResults": "No files match this search.",
+    "errorTitle": "Files couldn't be loaded",
+    "errorText": "Check your ÉcoleDirecte connection, then sync again."
   },
   "sidebar": {
     "label": "Navigation",
@@ -659,7 +675,12 @@
       },
       "autoDownload": {
         "title": "Download new attachments",
-        "text": "News, courses and tasks, as soon as they arrive, to open them even offline"
+        "text": "News, courses and tasks; ÉcoleDirecte documents, cloud and workspaces"
+      },
+      "downloadFolders": {
+        "documents": "Documents",
+        "cloud": "My cloud",
+        "workspaces": "Workspaces"
       },
       "sidebarAutoCollapse": {
         "title": "Collapse automatically",

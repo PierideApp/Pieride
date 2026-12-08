@@ -6,8 +6,10 @@ import { create } from "zustand";
 import i18n from "@/lib/i18n";
 import { log } from "@/lib/log";
 import { accountManager } from "@/services";
-import { MANUAL_SYNC_INTERVAL } from "@/services/account-manager";
-import type { Capability } from "@/services/shared/plugin";
+import {
+  MANUAL_SYNC_INTERVAL,
+  type SyncedCapability,
+} from "@/services/account-manager";
 
 import { useSettingsStore } from "./settings";
 
@@ -34,7 +36,7 @@ type Versions = Record<Topic, number>;
 /** Un compte et les données de ses modules affichés (`syncedCapabilities` du registre). */
 export interface SyncTarget {
   accountId: string;
-  capabilities: readonly Capability[];
+  capabilities: readonly SyncedCapability[];
 }
 
 interface SyncState {
@@ -142,6 +144,9 @@ export const useSyncStore = create<SyncState>()((set, get) => ({
             cours: i18n.t("modules.cours"),
             taches: i18n.t("modules.taches"),
             actualites: i18n.t("modules.actualites"),
+            documents: i18n.t("settings.features.downloadFolders.documents"),
+            cloud: i18n.t("settings.features.downloadFolders.cloud"),
+            workspaces: i18n.t("settings.features.downloadFolders.workspaces"),
           })
           .then(
             saved =>

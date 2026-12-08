@@ -72,7 +72,7 @@ export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
     () => visibleModules(capabilitiesOf(current?.kinds ?? []), hidden, order),
     [current, hidden, order]
   );
-  const synced = useMemo(() => syncedCapabilities(modules), [modules]);
+  const synced = useMemo(() => syncedCapabilities(modules), [current, modules]);
   const sync = useSyncStore(state => state.sync);
   const syncNow = useSyncStore(state => state.syncNow);
   const syncing = useSyncStore(state => state.syncing);
