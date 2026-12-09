@@ -272,15 +272,14 @@ export async function loginDemo(): Promise<{
 }
 
 /**
- * Première connexion avec ce que renvoie la fenêtre, une fois l'adresse ouverte au réseau
- * (rejetée sinon avec un code de `allowInstance`). Si PRONOTE veut seulement connaître
- * l'appareil, Piéride se déclare tout seul (comme Papillon) ; s'il demande le code PIN,
- * `finish` termine avec lui.
+ * Première connexion à PRONOTE, une fois l'adresse ouverte au réseau (rejetée sinon avec un
+ * code de `allowInstance`). Si PRONOTE veut seulement connaître l'appareil, Piéride se
+ * déclare tout seul (comme Papillon) ; s'il demande le code PIN, `finish` termine avec lui.
  */
-export async function loginWithEnt(
+async function authenticate(
   url: string,
-  credentials: EntCredentials,
-  deviceUUID: string
+  deviceUUID: string,
+  attempt: (session: SessionHandle) => Promise<RefreshInformation>
 ): Promise<
   | { kind: "done"; login: PronoteLogin }
   | { kind: "pin"; finish: (pin: string) => Promise<PronoteLogin> }
@@ -289,13 +288,7 @@ export async function loginWithEnt(
   const session = createHandle();
   let challenge: SecurityError;
   try {
-    const refresh = await loginToken(session, {
-      url,
-      kind: AccountKind.STUDENT,
-      username: credentials.login,
-      token: credentials.token,
-      deviceUUID,
-    });
+    const refresh = await attempt(session);
     return { kind: "done", login: loginOf(session, refresh, deviceUUID) };
   } catch (error) {
     if (!(error instanceof SecurityError)) {
@@ -341,6 +334,41 @@ export async function loginWithEnt(
   return handle.shouldEnterPIN
     ? { kind: "pin", finish }
     : { kind: "done", login: await finish() };
+}
+
+/** Première connexion avec l'identifiant et le jeton renvoyés par la fenêtre ENT. */
+export function loginWithEnt(
+  url: string,
+  credentials: EntCredentials,
+  deviceUUID: string
+) {
+  return authenticate(url, deviceUUID, session =>
+    loginToken(session, {
+      url,
+      kind: AccountKind.STUDENT,
+      username: credentials.login,
+      token: credentials.token,
+      deviceUUID,
+    })
+  );
+}
+
+/** Première connexion directe avec identifiant et mot de passe, sans passer par l'ENT. */
+export function loginWithCredentials(
+  url: string,
+  username: string,
+  password: string,
+  deviceUUID: string
+) {
+  return authenticate(url, deviceUUID, session =>
+    loginCredentials(session, {
+      url,
+      kind: AccountKind.STUDENT,
+      username,
+      password,
+      deviceUUID,
+    })
+  );
 }
 
 /**
