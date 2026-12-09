@@ -29,7 +29,7 @@ export function DetailPanel() {
   }
   return (
     <aside className={styles.detail} aria-label={content.title}>
-      <DetailHeader content={content} onClose={close} dragRegion />
+      <DetailHeader content={content} onClose={close} />
       <div className={styles.detailBody}>{content.body}</div>
     </aside>
   );

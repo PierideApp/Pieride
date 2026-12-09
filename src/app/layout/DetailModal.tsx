@@ -42,7 +42,7 @@ export function DetailModal() {
       {content && (
         <>
           <div className={styles.modalHead}>
-            <DetailHeader content={content} onClose={close} />
+            <DetailHeader content={content} onClose={close} modal />
           </div>
           <div className={styles.modalBody}>{content.body}</div>
         </>

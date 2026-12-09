@@ -167,10 +167,18 @@
 }
 
 .modalHead {
-  padding: 34px var(--space-5) 0;
+  padding: var(--space-5) var(--space-5) 0;
 
-  .detailBar {
-    flex-direction: row-reverse;
+  .detailHead {
+    align-items: center;
+  }
+
+  .detailTitle {
+    margin-top: 0;
+  }
+
+  .modalClose {
+    align-self: flex-start;
   }
 }
 
