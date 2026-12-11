@@ -2,14 +2,18 @@
 // `src/modules/<id>/` avec sa page, puis une ligne ici.
 import {
   Calendar,
+  Folder,
+  Grid,
   Home,
   Newspaper,
+  Paper,
   Pie,
   Tasks,
   UserCross,
 } from "@getpapillon/papicons";
 import type { ComponentType } from "react";
 
+import type { SyncedCapability } from "@/services/account-manager";
 import type { Capability } from "@/services/shared/plugin";
 
 import { AccueilPage } from "./accueil/AccueilPage";
@@ -17,6 +21,7 @@ import { ActualitesPage } from "./actualites/ActualitesPage";
 import { countUnreadNews } from "./actualites/unread";
 import { AssiduitePage } from "./assiduite/AssiduitePage";
 import { CoursPage } from "./cours/CoursPage";
+import { SchoolFilesPage } from "./files/SchoolFilesPage";
 import { NotesPage } from "./notes/NotesPage";
 import { countPendingHomework } from "./taches/pending";
 import { TachesPage } from "./taches/TachesPage";
@@ -33,7 +38,7 @@ export interface ModuleManifest {
   /** Le module s'affiche si un service du compte en fournit une. Vide : toujours. */
   requires: readonly Capability[];
   /** Les données qu'il lit : la synchro ne demande que celles des modules affichés. */
-  syncs: readonly Capability[];
+  syncs: readonly SyncedCapability[];
   /** `off` : livré mais caché ; `beta` : affiché avec une pastille. */
   status: "stable" | "beta" | "off";
   group: (typeof GROUPS)[number];
@@ -104,15 +109,43 @@ export const MODULES: readonly ModuleManifest[] = [
     status: "stable",
     group: "school",
   },
+  {
+    id: "documents",
+    icon: Paper,
+    page: SchoolFilesPage,
+    requires: ["FILES"],
+    syncs: ["FILES_DOCUMENTS"],
+    status: "stable",
+    group: "school",
+  },
+  {
+    id: "cloud",
+    icon: Folder,
+    page: SchoolFilesPage,
+    requires: ["FILES"],
+    syncs: ["FILES_CLOUD"],
+    status: "stable",
+    group: "school",
+  },
+  {
+    id: "workspaces",
+    icon: Grid,
+    page: SchoolFilesPage,
+    requires: ["FILES"],
+    syncs: ["FILES_WORKSPACES"],
+    status: "stable",
+    group: "school",
+  },
 ];
 
 export const modulePath = (module: ModuleManifest) =>
   module.id === "accueil" ? "/" : `/${module.id}`;
 
-/** Les données que lisent ces modules : une donnée lue par deux modules reste tant que l'un est affiché. */
+/** Les données lues par les modules affichés, sans doublons. */
 export const syncedCapabilities = (
   modules: readonly ModuleManifest[]
-): Capability[] => [...new Set(modules.flatMap(module => module.syncs))];
+): SyncedCapability[] =>
+  [...new Set(modules.flatMap(module => module.syncs))].sort();
 
 /**
  * Les modules du compte en cours, groupe par groupe, chacun dans l'ordre choisi par

@@ -31,7 +31,38 @@
     "taches": "Tâches",
     "notes": "Notes",
     "actualites": "Actualités",
-    "assiduite": "Assiduité"
+    "assiduite": "Assiduité",
+    "documents": "Documents",
+    "cloud": "Mon cloud",
+    "workspaces": "Espaces de travail"
+  },
+  "files": {
+    "search": "Rechercher un fichier",
+    "location": "Emplacement",
+    "folderCount_one": "{{count}} fichier",
+    "folderCount_other": "{{count}} fichiers",
+    "loading": "Chargement des fichiers…",
+    "viewAll": "Voir tous les docs",
+    "storage": "Espace utilisé",
+    "storagePercent": "{{percent}} % utilisés",
+    "upload": "Ajouter un fichier",
+    "uploading": "Envoi en cours…",
+    "uploadingFile": "Envoi de {{name}} ({{size}})…",
+    "uploadError": "Le fichier n'a pas pu être envoyé au Cloud ÉcoleDirecte. Vérifie les droits et la connexion.",
+    "saveError": "Le fichier est envoyé, mais n'a pas pu être téléchargé dans son dossier local.",
+    "newFolder": "Nouveau dossier",
+    "folderName": "Nom du dossier",
+    "createFolder": "Créer le dossier",
+    "creatingFolder": "Création…",
+    "folderError": "Le dossier n'a pas pu être créé dans le Cloud ÉcoleDirecte.",
+    "deleteError": "Le fichier n'a pas pu être supprimé du Cloud ÉcoleDirecte.",
+    "trash": "Corbeille",
+    "trashError": "ÉcoleDirecte n'a pas pu être ouvert dans le navigateur.",
+    "emptyTitle": "Aucun fichier",
+    "emptyText": "Les fichiers de cet espace apparaîtront ici après la synchronisation.",
+    "noResults": "Aucun fichier ne correspond à cette recherche.",
+    "errorTitle": "Les fichiers n'ont pas pu être chargés",
+    "errorText": "Vérifie ta connexion à ÉcoleDirecte, puis synchronise à nouveau."
   },
   "sidebar": {
     "label": "Navigation",
@@ -217,6 +248,10 @@
     "missing": "Plus dans son dossier",
     "saveAgain": "Télécharger à nouveau",
     "reveal": "Afficher dans le dossier",
+    "delete": "Supprimer",
+    "deleting": "Suppression…",
+    "deleteTitle": "Supprimer ce fichier du Cloud ?",
+    "deleteText": "« {{name}} » sera supprimé de ton Cloud ÉcoleDirecte.",
     "confirmTitle": "Ouvrir ce lien ?",
     "confirmText": "Il mène vers {{site}}, qui s'ouvrira dans ton navigateur. Ouvre-le seulement si tu fais confiance à ce site.",
     "confirm": "Ouvrir le lien",
@@ -456,6 +491,7 @@
     },
     "untitled": "Sans titre",
     "hasAttachments": "Pièces jointes",
+    "noContent": "Pas de détail supplémentaire pour cette annonce.",
     "noMatch": "Aucune actualité ne correspond.",
     "publishedAt": "{{date}} à {{time}}",
     "survey": "Ce sondage se remplit sur {{service}}.",
@@ -658,7 +694,12 @@
       },
       "autoDownload": {
         "title": "Télécharger les nouvelles pièces jointes",
-        "text": "Actualités, cours et tâches, dès leur arrivée, pour les ouvrir même hors ligne"
+        "text": "Actualités, cours et tâches ; documents, cloud et espaces de travail ÉcoleDirecte"
+      },
+      "downloadFolders": {
+        "documents": "Documents",
+        "cloud": "Mon cloud",
+        "workspaces": "Espaces de travail"
       },
       "sidebarAutoCollapse": {
         "title": "Replier automatiquement",
@@ -761,8 +802,12 @@
       "fromFileText": "Choisir une image sur ton ordinateur",
       "fromPronote": "Récupérer depuis PRONOTE",
       "fromPronoteText": "Utiliser la photo associée à ton compte scolaire",
+      "fromEcoledirecte": "Récupérer depuis ÉcoleDirecte",
+      "fromEcoledirecteText": "Utiliser la photo associée à ton compte ÉcoleDirecte",
       "photoMissing": "PRONOTE ne fournit pas de photo pour ce compte.",
       "photoFailed": "La photo n'a pas pu être récupérée. Vérifie la connexion PRONOTE.",
+      "ecoledirectePhotoMissing": "ÉcoleDirecte ne fournit pas de photo pour ce compte.",
+      "ecoledirectePhotoFailed": "La photo n'a pas pu être récupérée. Vérifie la connexion ÉcoleDirecte.",
       "cropTitle": "Recadrer la photo",
       "cropText": "Déplace le cadre et ajuste le zoom avant d'enregistrer.",
       "removePhoto": "Supprimer la photo",
@@ -1079,6 +1124,28 @@
         "SecurityChallenge": "PRONOTE demande une vérification que Piéride ne sait pas encore faire.",
         "LoginBlocked": "PRONOTE te demande de changer ton mot de passe ou de choisir ta double authentification. Fais-le d'abord sur le site de PRONOTE, puis reviens ici.",
         "WrongPin": "Ce code PIN n'est pas le bon.",
+        "AlreadyLinked": "Ce compte est déjà dans Piéride. Choisis-le en haut de la barre latérale."
+      }
+    },
+    "ecoledirecte": {
+      "eyebrow": "Connexion à ÉcoleDirecte",
+      "loginTitle": "Connecte-toi à ÉcoleDirecte",
+      "loginText": "Utilise les identifiants de ton compte ÉcoleDirecte.",
+      "username": "Identifiant",
+      "password": "Mot de passe",
+      "privacyTitle": "Tes identifiants restent privés",
+      "privacyText": "Ton mot de passe sert uniquement à ouvrir la session. Piéride garde le jeton de connexion dans le trousseau sécurisé de ton ordinateur.",
+      "challengeTitle": "Vérifie ton compte",
+      "challengeText": "ÉcoleDirecte demande une réponse à ta question de sécurité.",
+      "connect": "Se connecter",
+      "confirm": "Confirmer",
+      "syncTitle": "Connexion en cours…",
+      "syncText": "Récupération de tes cours, notes et devoirs.",
+      "errors": {
+        "AuthenticationError": "ÉcoleDirecte a refusé ces identifiants. Vérifie-les puis réessaie.",
+        "ServiceUnavailable": "ÉcoleDirecte ne répond pas pour l'instant. Réessaie dans un instant.",
+        "SecurityChallenge": "La vérification de sécurité a expiré. Recommence la connexion.",
+        "InvalidSecurityAnswer": "Cette réponse ne correspond pas. Réessaie.",
         "AlreadyLinked": "Ce compte est déjà dans Piéride. Choisis-le en haut de la barre latérale."
       }
     }

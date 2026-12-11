@@ -29,7 +29,7 @@ const NONE: ReadonlyMap<string, SavedFile> = new Map();
 export function useOpenAttachment(
   serviceId: string | undefined,
   attachments: readonly Attachment[],
-  placement: Placement
+  placement: Placement | ((attachment: Attachment) => Placement)
 ) {
   const { t } = useTranslation();
   const downloads = useSyncStore(state => state.versions.downloads);
@@ -99,13 +99,19 @@ export function useOpenAttachment(
       return;
     }
     setState({ url: attachment.url, saving: true });
-    accountManager.saveAttachment(serviceId, attachment, placement).then(
-      () => {
-        setState(null);
-        changed("downloads");
-      },
-      (error: unknown) => fail(attachment.url, error)
-    );
+    accountManager
+      .saveAttachment(
+        serviceId,
+        attachment,
+        typeof placement === "function" ? placement(attachment) : placement
+      )
+      .then(
+        () => {
+          setState(null);
+          changed("downloads");
+        },
+        (error: unknown) => fail(attachment.url, error)
+      );
   };
 
   const reveal = (attachment: Attachment) => {

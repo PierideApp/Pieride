@@ -47,6 +47,8 @@ import type {
   Attachment,
   Attendance,
   Course,
+  DownloadableFile,
+  FileModule as SchoolFileModule,
   LinkedService,
   News,
   ServiceKind,
@@ -55,20 +57,41 @@ import {
   type Capability,
   type CapabilityMethods,
   type ConnectService,
+  type FileSyncCapability,
   NO_SECRET,
   type SchoolServicePlugin,
   SERVICE_CAPABILITIES,
 } from "./shared/plugin";
 
-/** Les capabilities qui ont déjà leurs tables. Les autres arriveront avec leur migration. */
+/** Les données synchronisées, avec une date propre à chaque section. */
 export const SYNCED = [
   "TIMETABLE",
   "HOMEWORK",
   "GRADES",
   "NEWS",
   "ATTENDANCE",
+  "FILES_DOCUMENTS",
+  "FILES_CLOUD",
+  "FILES_WORKSPACES",
 ] as const;
 export type SyncedCapability = (typeof SYNCED)[number];
+
+const FILE_MODULES: Record<FileSyncCapability, SchoolFileModule> = {
+  FILES_DOCUMENTS: "documents",
+  FILES_CLOUD: "cloud",
+  FILES_WORKSPACES: "workspaces",
+};
+
+const SERVICE_CAPABILITY: Record<SyncedCapability, Capability> = {
+  TIMETABLE: "TIMETABLE",
+  HOMEWORK: "HOMEWORK",
+  GRADES: "GRADES",
+  NEWS: "NEWS",
+  ATTENDANCE: "ATTENDANCE",
+  FILES_DOCUMENTS: "FILES",
+  FILES_CLOUD: "FILES",
+  FILES_WORKSPACES: "FILES",
+};
 
 /**
  * Une donnée synchronisée il y a moins longtemps n'est pas redemandée au service : PRONOTE
@@ -108,7 +131,8 @@ const downloadKey = (attachment: Attachment) =>
   attachment.key ?? attachment.url;
 
 /** Les modules dont les pièces jointes se téléchargent, chacun son dossier. */
-export type FileModule = "cours" | "taches" | "actualites";
+export type FileModule =
+  "cours" | "taches" | "actualites" | "documents" | "cloud" | "workspaces";
 
 /**
  * Où ranger un fichier sous le dossier du compte : l'année scolaire de `date`, le module (son
@@ -117,6 +141,7 @@ export type FileModule = "cours" | "taches" | "actualites";
 export interface Placement {
   module: string;
   subject?: string;
+  folders?: readonly string[];
   date: Date;
 }
 
@@ -125,7 +150,12 @@ interface FoundFile {
   attachment: Attachment;
   module: FileModule;
   subject?: string;
+  folders?: string[];
   date: Date;
+}
+
+export interface AvailableFile extends DownloadableFile {
+  serviceId: string;
 }
 
 /** `chemin` : `<compte>/<année>/<module>/…/<fichier>`, découpé pour l'affichage. */
@@ -170,6 +200,10 @@ export class AccountManager {
   private started: Promise<unknown> = Promise.resolve();
   /** Par service : les fichiers apparus à cette synchro (`saveNewAttachments`). */
   private readonly fresh = new Map<string, FoundFile[]>();
+  private readonly fileLists = new Map<
+    string,
+    Partial<Record<SchoolFileModule, DownloadableFile[]>>
+  >();
 
   constructor(
     private readonly db: Db,
@@ -236,14 +270,15 @@ export class AccountManager {
       .where(eq(accounts.id, accountId));
   }
 
-  /** Récupère la photo du premier service scolaire qui sait la fournir. */
-  async getProfilePhoto(accountId: string): Promise<string | undefined> {
+  /** Récupère la photo du service scolaire choisi, s'il en fournit une. */
+  async getProfilePhoto(
+    accountId: string,
+    kind: "pronote" | "ecoledirecte"
+  ): Promise<string | undefined> {
     const linked = await this.db
       .select()
       .from(services)
-      .where(
-        and(eq(services.accountId, accountId), eq(services.kind, "pronote"))
-      );
+      .where(and(eq(services.accountId, accountId), eq(services.kind, kind)));
     for (const service of linked) {
       const photo = await (await this.plugin(service)).getProfilePhoto?.();
       if (photo) {
@@ -251,6 +286,137 @@ export class AccountManager {
       }
     }
     return undefined;
+  }
+
+  /** Les fichiers disponibles dans un espace ÉcoleDirecte, issus de la dernière synchro. */
+  async downloadableFiles(
+    accountId: string,
+    module: DownloadableFile["module"]
+  ): Promise<AvailableFile[]> {
+    const linked = await this.db
+      .select()
+      .from(services)
+      .where(eq(services.accountId, accountId));
+    const lists = await Promise.all(
+      linked.map(async service => {
+        if (!SERVICE_CAPABILITIES[service.kind].includes("FILES")) {
+          return [];
+        }
+        let files = this.fileLists.get(service.id);
+        if (!files?.[module]) {
+          const methods = (await this.plugin(service)).capabilities.FILES;
+          if (!methods) {
+            return [];
+          }
+          const requested = await methods.getDownloadableFiles([module]);
+          files = { ...files, [module]: requested };
+          this.fileLists.set(service.id, files);
+        }
+        return (files[module] ?? []).map(file => ({
+          ...file,
+          serviceId: service.id,
+        }));
+      })
+    );
+    return lists.flat();
+  }
+
+  async uploadCloudFile(
+    accountId: string,
+    file: File,
+    folders: readonly string[]
+  ): Promise<void> {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(
+        and(
+          eq(services.accountId, accountId),
+          eq(services.kind, "ecoledirecte")
+        )
+      );
+    if (!service) {
+      throw new UnsupportedService("Aucun compte ÉcoleDirecte lié");
+    }
+    const methods = (await this.plugin(service)).capabilities.FILES;
+    if (!methods?.uploadToCloud) {
+      throw new UnsupportedService(
+        "Le Cloud ÉcoleDirecte n'est pas disponible"
+      );
+    }
+    await methods.uploadToCloud(file, folders);
+    this.fileLists.delete(service.id);
+  }
+
+  async cloudStorage(accountId: string) {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(
+        and(
+          eq(services.accountId, accountId),
+          eq(services.kind, "ecoledirecte")
+        )
+      );
+    if (!service) {
+      return undefined;
+    }
+    return (await this.plugin(service)).capabilities.FILES?.getCloudStorage?.();
+  }
+
+  async createCloudFolder(
+    accountId: string,
+    name: string,
+    folders: readonly string[]
+  ): Promise<void> {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(
+        and(
+          eq(services.accountId, accountId),
+          eq(services.kind, "ecoledirecte")
+        )
+      );
+    if (!service) {
+      throw new UnsupportedService("Aucun compte ÉcoleDirecte lié");
+    }
+    const method = (await this.plugin(service)).capabilities.FILES
+      ?.createCloudFolder;
+    if (!method) {
+      throw new UnsupportedService(
+        "La création de dossier Cloud est indisponible"
+      );
+    }
+    await method(name, folders);
+    this.fileLists.delete(service.id);
+  }
+
+  async deleteCloudFile(
+    accountId: string,
+    attachment: Attachment
+  ): Promise<void> {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(
+        and(
+          eq(services.accountId, accountId),
+          eq(services.kind, "ecoledirecte")
+        )
+      );
+    if (!service) {
+      throw new UnsupportedService("Aucun compte ÉcoleDirecte lié");
+    }
+    const method = (await this.plugin(service)).capabilities.FILES
+      ?.deleteCloudFile;
+    if (!method) {
+      throw new UnsupportedService(
+        "La suppression dans le Cloud est indisponible"
+      );
+    }
+    await method(attachment);
+    this.fileLists.delete(service.id);
   }
 
   /**
@@ -286,6 +452,7 @@ export class AccountManager {
     await setSecret(serviceId, secret);
     this.plugins.delete(serviceId);
     this.auth.delete(serviceId);
+    this.fileLists.delete(serviceId);
     await this.db
       .update(services)
       .set({ needsLogin: false, authStep: null, authFailure: null })
@@ -317,6 +484,7 @@ export class AccountManager {
     for (const { id } of linked) {
       this.plugins.delete(id);
       this.auth.delete(id);
+      this.fileLists.delete(id);
     }
     const saved = await Promise.all(
       linked.map(({ id }) => this.downloadPaths(id))
@@ -410,6 +578,7 @@ export class AccountManager {
     }
     this.plugins.delete(serviceId);
     this.auth.delete(serviceId);
+    this.fileLists.delete(serviceId);
     const saved = await this.downloadPaths(serviceId);
     await this.db.delete(services).where(eq(services.id, serviceId));
     await this.forgetFiles(serviceId, saved);
@@ -418,7 +587,7 @@ export class AccountManager {
   /** `wanted` : les données des modules affichés (`syncedCapabilities` du registre). */
   async refreshAll(
     accountId: string,
-    wanted: readonly Capability[],
+    wanted: readonly SyncedCapability[],
     now = new Date(),
     interval = SYNC_INTERVAL
   ): Promise<void> {
@@ -443,7 +612,7 @@ export class AccountManager {
    */
   private async keepAlive(
     accountId: string,
-    wanted: readonly Capability[]
+    wanted: readonly SyncedCapability[]
   ): Promise<void> {
     const linked = await this.db
       .select()
@@ -452,12 +621,15 @@ export class AccountManager {
         and(eq(services.accountId, accountId), eq(services.needsLogin, false))
       );
     const idle = linked.filter(service => {
-      const provided = SYNCED.filter(item =>
-        SERVICE_CAPABILITIES[service.kind].includes(item)
-      );
-      return (
-        provided.length > 0 && !provided.some(item => wanted.includes(item))
-      );
+      const provided = [
+        ...new Set(
+          SYNCED.map(item => SERVICE_CAPABILITY[item]).filter(capability =>
+            SERVICE_CAPABILITIES[service.kind].includes(capability)
+          )
+        ),
+      ];
+      const requested = new Set(wanted.map(item => SERVICE_CAPABILITY[item]));
+      return provided.length > 0 && !provided.some(item => requested.has(item));
     });
     await settleAll(
       idle.map(service =>
@@ -514,7 +686,7 @@ export class AccountManager {
     );
     await settleAll(
       due.map(({ service, lastSync }) =>
-        this.refreshService(service, capability, now, !lastSync)
+        this.refreshService(service, capability, now, !lastSync, lastSync)
       )
     );
   }
@@ -634,7 +806,7 @@ export class AccountManager {
   async saveAttachment(
     serviceId: string,
     attachment: Attachment,
-    { module, subject, date }: Placement
+    { module, subject, folders, date }: Placement
   ): Promise<void> {
     const bytes = await this.downloadAttachment(serviceId, attachment);
     const [owner] = await this.db
@@ -648,7 +820,7 @@ export class AccountManager {
         account || serviceId,
         schoolYear(date),
         module,
-        ...(subject ? [subject] : []),
+        ...(folders ?? (subject ? [subject] : [])),
       ],
       attachment.name,
       bytes,
@@ -772,7 +944,7 @@ export class AccountManager {
    */
   async saveNewAttachments(
     accountId: string,
-    modules: Record<FileModule, string>
+    modules: Partial<Record<FileModule, string>>
   ): Promise<boolean> {
     let saved = false;
     for (const { id } of await this.servicesOf(accountId)) {
@@ -788,14 +960,15 @@ export class AccountManager {
       const labels = new Map(
         chosen.map(row => [row.name, row.displayName ?? row.name])
       );
-      for (const { attachment, module, subject, date } of files) {
+      for (const { attachment, module, subject, folders, date } of files) {
         if (await this.downloaded(id, attachment)) {
           continue;
         }
         try {
           await this.saveAttachment(id, attachment, {
-            module: modules[module],
+            module: modules[module] ?? module,
             subject: subject && (labels.get(subject) ?? subject),
+            folders,
             date,
           });
           saved = true;
@@ -931,7 +1104,8 @@ export class AccountManager {
     service: ServiceRow,
     capability: SyncedCapability,
     now: Date,
-    first: boolean
+    first: boolean,
+    lastSync: Date | null
   ): Promise<void> {
     const state = { serviceId: service.id, capability };
     const found: FoundFile[] | undefined = first ? undefined : [];
@@ -999,9 +1173,20 @@ export class AccountManager {
       ...writes,
     ]);
     if (found && found.length > 0) {
+      const recent =
+        capability.startsWith("FILES_") && lastSync
+          ? found.filter(({ date }) => {
+              const since = new Date(
+                lastSync.getFullYear(),
+                lastSync.getMonth(),
+                lastSync.getDate()
+              );
+              return date >= since;
+            })
+          : found;
       this.fresh.set(service.id, [
         ...(this.fresh.get(service.id) ?? []),
-        ...found,
+        ...recent,
       ]);
     }
   }
@@ -1086,7 +1271,7 @@ export class AccountManager {
     now: Date,
     found?: FoundFile[]
   ): Promise<Write[] | null> {
-    const { TIMETABLE, HOMEWORK, GRADES, NEWS, ATTENDANCE } =
+    const { TIMETABLE, HOMEWORK, GRADES, NEWS, ATTENDANCE, FILES } =
       plugin.capabilities;
     switch (capability) {
       case "TIMETABLE":
@@ -1101,6 +1286,12 @@ export class AccountManager {
         return NEWS ? this.news(serviceId, NEWS, found) : null;
       case "ATTENDANCE":
         return ATTENDANCE ? this.attendance(serviceId, ATTENDANCE) : null;
+      case "FILES_DOCUMENTS":
+      case "FILES_CLOUD":
+      case "FILES_WORKSPACES":
+        return FILES
+          ? this.files(serviceId, FILES, FILE_MODULES[capability], found)
+          : null;
       default:
         return capability satisfies never;
     }
@@ -1355,5 +1546,30 @@ export class AccountManager {
           ]
         : []),
     ];
+  }
+
+  private async files(
+    serviceId: string,
+    methods: CapabilityMethods["FILES"],
+    module: SchoolFileModule,
+    found?: FoundFile[]
+  ): Promise<Write[]> {
+    const files = await methods.getDownloadableFiles([module]);
+    this.fileLists.set(serviceId, {
+      ...this.fileLists.get(serviceId),
+      [module]: files,
+    });
+    found?.push(
+      ...files
+        .filter(({ attachment }) => attachment.kind === "file")
+        .map(({ attachment, module, subject, path, date }) => ({
+          attachment,
+          module,
+          subject,
+          folders: path,
+          date,
+        }))
+    );
+    return [];
   }
 }

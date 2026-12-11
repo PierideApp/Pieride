@@ -185,6 +185,13 @@
   }
 }
 
+.readerBody a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
 // Accusé de réception, après le texte et les pièces jointes : on lit d'abord.
 .acknowledgement {
   width: min(480px, 100%);
