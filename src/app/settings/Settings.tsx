@@ -4,7 +4,6 @@
 import {
   Bell,
   Code,
-  Cross,
   Emoji,
   Gears,
   Globe,
@@ -23,6 +22,7 @@ import { type ComponentType, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { WindowControls } from "@/app/layout/WindowControls";
+import { CloseButton } from "@/components/CloseButton/CloseButton";
 import { ConfirmDialog } from "@/components/ConfirmDialog/ConfirmDialog";
 import type { AccountSummary } from "@/hooks/useAccounts";
 import { onOwnClose, useModalDialog } from "@/hooks/useModalDialog";
@@ -201,15 +201,11 @@ export function Settings({
                 {t(`settings.descriptions.${active.id}`)}
               </p>
             </div>
-            <button
-              type="button"
+            <CloseButton
               className={styles.close}
-              aria-label={t("settings.close")}
+              label={t("settings.close")}
               onClick={onClose}
-            >
-              <Cross size={18} />
-              <kbd>{t("keys.escape")}</kbd>
-            </button>
+            />
           </header>
           <active.content account={account} accounts={accounts} />
         </div>

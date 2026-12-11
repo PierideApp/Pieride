@@ -121,7 +121,7 @@
     "enter": "Enter"
   },
   "detail": {
-    "close": "Close the panel",
+    "close": "Close details",
     "hint": "Esc to close"
   },
   "accueil": {
@@ -714,6 +714,11 @@
       }
     },
     "features": {
+      "details": "Details",
+      "detailMode": "Details display",
+      "detailModeText": "Of a class, a grade or a task: beside the page, or in the middle",
+      "panel": "Side panel",
+      "modal": "Window",
       "gradeScale": "Grade scale",
       "gradeScaleText": "Default scale in the interface",
       "outOf": "Out of {{scale}}",

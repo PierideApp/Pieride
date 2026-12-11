@@ -1,5 +1,5 @@
 // Le cadre de la fenêtre (UX §3) : barre latérale, boutons de la fenêtre, page du module affiché,
-// panneau détail, palette de commandes et Paramètres.
+// détail, palette de commandes et Paramètres.
 import {
   useCallback,
   useEffect,
@@ -28,12 +28,13 @@ import {
 import { SYNC_INTERVAL } from "@/services/account-manager";
 import { capabilitiesOf } from "@/services/shared/plugin";
 import { useAccountStore } from "@/stores/accounts";
-import { useDetailStore } from "@/stores/detail";
+import { useDetailStore, usePanelOpen } from "@/stores/detail";
 import { useSettingsStore } from "@/stores/settings";
 import { useSettingsDialog } from "@/stores/settingsDialog";
 import { type SyncTarget, useSyncStore } from "@/stores/sync";
 
 import { CommandPalette } from "./CommandPalette";
+import { DetailModal } from "./DetailModal";
 import { DetailPanel } from "./DetailPanel";
 import styles from "./layout.module.scss";
 import { NotFound } from "./NotFound";
@@ -46,7 +47,8 @@ import { WindowControls } from "./WindowControls";
 export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
   const { t } = useTranslation();
   const currentId = useAccountStore(state => state.currentAccountId);
-  const detailOpen = useDetailStore(state => state.content !== null);
+  const panelOpen = usePanelOpen();
+  const detailMode = useSettingsStore(state => state.detailMode);
   const closeDetail = useDetailStore(state => state.close);
   const { pathname } = useLocation();
   useAutoUpdate();
@@ -118,7 +120,7 @@ export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
   // Avant les effets de la nouvelle page, qui peut en ouvrir un tout de suite (palette, `useJump`).
   useLayoutEffect(
     () => closeDetail(),
-    [pathname, currentAccountId, closeDetail]
+    [pathname, currentAccountId, detailMode, closeDetail]
   );
 
   // Le coup d'œil lit les cours : Cours masqué, ils ne sont plus mis à jour.
@@ -151,7 +153,7 @@ export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
         onSettings={openSettings}
       />
       <WindowControls />
-      <main className={styles.page} data-detail-open={detailOpen || undefined}>
+      <main className={styles.page} data-detail-open={panelOpen || undefined}>
         <div className={styles.pageContent}>
           <Routes>
             {modules.map(module => (
@@ -181,8 +183,9 @@ export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
           </Routes>
           <ReconnectBanner accounts={list} currentId={currentAccountId} />
         </div>
-        <DetailPanel />
+        {detailMode === "panel" && <DetailPanel />}
       </main>
+      {detailMode === "modal" && <DetailModal />}
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}

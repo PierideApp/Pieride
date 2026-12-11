@@ -1,13 +1,13 @@
-// Détail d'un cours dans le panneau de droite (maquette 03-cours/02-semaine-detail-cours) : le
+// Détail d'un cours (maquette 03-cours/02-semaine-detail-cours) : le
 // temps restant s'il a lieu en ce moment, son statut, ses informations, le cahier de textes
 // (comme la description d'un devoir, 04-taches/02-tableau-detail), les devoirs de la matière à
 // rendre ce jour-là et l'heure de la dernière synchro de la semaine en cours.
 import { Clock, MapPin, User } from "@getpapillon/papicons";
-import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AttachmentList } from "@/components/AttachmentList/AttachmentList";
 import { Card } from "@/components/Card/Card";
+import { DetailColumns } from "@/components/DetailColumns/DetailColumns";
 import { Section } from "@/components/Section/Section";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { useDateFormats, useFormatDuration } from "@/hooks/useFormats";
@@ -36,11 +36,16 @@ export function CourseDetail({
   const duration = useFormatDuration();
   const homework = useHomework(accountId, course.from);
   const lastSync = useServiceSync(course.serviceId, "TIMETABLE");
-  const files = useOpenAttachment(
-    course.serviceId,
-    course.contents?.flatMap(content => content.attachments) ?? [],
-    { module: t("modules.cours"), subject: course.label, date: course.from }
+  const contents = course.contents ?? [];
+  const texts = contents.filter(
+    content => content.category || content.title || content.description
   );
+  const attachments = contents.flatMap(content => content.attachments);
+  const files = useOpenAttachment(course.serviceId, attachments, {
+    module: t("modules.cours"),
+    subject: course.label,
+    date: course.from,
+  });
   const length = (course.to.getTime() - course.from.getTime()) / 60_000;
   const ongoing =
     course.status !== "canceled" && now >= course.from && now < course.to;
@@ -63,84 +68,90 @@ export function CourseDetail({
 
   return (
     <div className={styles.detail} style={subjectStyle(course.color)}>
-      {ongoing && (
-        <div className={styles.ongoing}>
-          <small>{t("cours.now")}</small>
-          <strong>
-            {t("cours.remaining", {
-              duration: duration(
-                Math.ceil((course.to.getTime() - now.getTime()) / 60_000)
-              ),
-            })}
-          </strong>
-          <span className={styles.ongoingTrack}>
-            <progress
-              value={(now.getTime() - course.from.getTime()) / 60_000}
-              max={length}
-              aria-label={t("cours.now")}
-            />
-          </span>
-        </div>
-      )}
-      {course.status && (
-        <p className={styles.detailStatus} data-status={course.status}>
-          {t(`cours.statusLong.${course.status}`)}
-        </p>
-      )}
-      <Section title={t("cours.details")}>
-        <Card rows>
-          {course.teacher && row(User, t("cours.teacher"), course.teacher)}
-          {course.room && row(MapPin, t("cours.room"), course.room)}
-          {row(User, t("cours.group"), course.group ?? t("cours.wholeClass"))}
-          {row(Clock, t("cours.duration"), duration(length))}
-        </Card>
-      </Section>
-      {course.contents && course.contents.length > 0 && (
-        <Section title={t("cours.contents")}>
-          <div className={styles.contents}>
-            {course.contents.map((content, index) => (
-              <Fragment key={index}>
-                {(content.category || content.title || content.description) && (
-                  <Card className={styles.contentCard}>
-                    {content.category && <small>{content.category}</small>}
-                    {content.title && <strong>{content.title}</strong>}
-                    {content.description && <p>{content.description}</p>}
-                  </Card>
-                )}
-                {content.attachments.length > 0 && (
-                  <AttachmentList
-                    attachments={content.attachments}
-                    {...files}
-                  />
-                )}
-              </Fragment>
-            ))}
+      <DetailColumns
+        aside={
+          <Section title={t("cours.homeworkForCourse")}>
+            <Card className={styles.detailCard}>
+              {homework.status === "error" ? (
+                <p className={styles.homeworkEmpty} role="alert">
+                  {t("errors.database")}
+                </p>
+              ) : (
+                <HomeworkList
+                  items={
+                    homework.status === "ready"
+                      ? homework.data.filter(
+                          item =>
+                            item.subject === course.subject &&
+                            sameDay(item.dueAt, course.from)
+                        )
+                      : []
+                  }
+                  empty={t("cours.noHomeworkForCourse")}
+                  caption={due}
+                />
+              )}
+            </Card>
+          </Section>
+        }
+        wide={
+          (texts.length > 0 || attachments.length > 0) && (
+            <>
+              {texts.length > 0 && (
+                <Section title={t("cours.contents")}>
+                  <div className={styles.contents}>
+                    {texts.map((content, index) => (
+                      <Card key={index} className={styles.contentCard}>
+                        {content.category && <small>{content.category}</small>}
+                        {content.title && <strong>{content.title}</strong>}
+                        {content.description && <p>{content.description}</p>}
+                      </Card>
+                    ))}
+                  </div>
+                </Section>
+              )}
+              {attachments.length > 0 && (
+                <Section title={t("taches.attachments")}>
+                  <AttachmentList attachments={attachments} {...files} />
+                </Section>
+              )}
+            </>
+          )
+        }
+      >
+        {ongoing && (
+          <div className={styles.ongoing}>
+            <small>{t("cours.now")}</small>
+            <strong>
+              {t("cours.remaining", {
+                duration: duration(
+                  Math.ceil((course.to.getTime() - now.getTime()) / 60_000)
+                ),
+              })}
+            </strong>
+            <span className={styles.ongoingTrack}>
+              <progress
+                value={(now.getTime() - course.from.getTime()) / 60_000}
+                max={length}
+                aria-label={t("cours.now")}
+              />
+            </span>
           </div>
+        )}
+        {course.status && (
+          <p className={styles.detailStatus} data-status={course.status}>
+            {t(`cours.statusLong.${course.status}`)}
+          </p>
+        )}
+        <Section title={t("cours.details")}>
+          <Card rows>
+            {course.teacher && row(User, t("cours.teacher"), course.teacher)}
+            {course.room && row(MapPin, t("cours.room"), course.room)}
+            {row(User, t("cours.group"), course.group ?? t("cours.wholeClass"))}
+            {row(Clock, t("cours.duration"), duration(length))}
+          </Card>
         </Section>
-      )}
-      <Section title={t("cours.homeworkForCourse")}>
-        <Card className={styles.detailCard}>
-          {homework.status === "error" ? (
-            <p className={styles.homeworkEmpty} role="alert">
-              {t("errors.database")}
-            </p>
-          ) : (
-            <HomeworkList
-              items={
-                homework.status === "ready"
-                  ? homework.data.filter(
-                      item =>
-                        item.subject === course.subject &&
-                        sameDay(item.dueAt, course.from)
-                    )
-                  : []
-              }
-              empty={t("cours.noHomeworkForCourse")}
-              caption={due}
-            />
-          )}
-        </Card>
-      </Section>
+      </DetailColumns>
       {synced && (
         <p className={styles.detailUpdated}>
           {t("cours.updated", {
