@@ -17,6 +17,10 @@
   --color-warning-bg: #fff3e3;
   // Retards (Assiduité) : le bleu des maquettes.
   --color-info: #007fda;
+  --color-info-bg: #e6f3fd;
+  // Icône d'un fichier de code : violet fixe, pas l'orange d'un fichier manquant.
+  --color-code: #7c3aed;
+  --color-code-bg: #f1eafd;
   // Gris des maquettes (DARK_MAP) : fond d'un sélecteur ou de la pause de midi, cours
   // annulé et son bord, bord d'une case à cocher vide.
   --color-fill: #e9ebf5;
@@ -52,6 +56,9 @@
   --color-warning: #ffb547;
   --color-warning-bg: #32240f;
   --color-info: #4da5e5;
+  --color-info-bg: #122b42;
+  --color-code: #b794f6;
+  --color-code-bg: #2a1d45;
   --color-fill: #201f3b;
   --color-muted: #1c1b35;
   --color-muted-border: #2e2d50;

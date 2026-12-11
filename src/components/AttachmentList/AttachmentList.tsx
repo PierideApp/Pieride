@@ -9,8 +9,6 @@ import {
   ArrowDown,
   ExternalLink,
   Folder,
-  Link,
-  Paper,
 } from "@getpapillon/papicons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -22,6 +20,7 @@ import { Spinner } from "@/components/Spinner/Spinner";
 import type { SavedFile } from "@/lib/files";
 import type { Attachment } from "@/services/shared/models";
 
+import { kindOf, typeOf } from "./attachmentKind";
 import styles from "./AttachmentList.module.scss";
 
 /** Le site d'un lien, sans `www.` ; l'adresse entière si elle ne se lit pas. */
@@ -31,12 +30,6 @@ const siteOf = (url: string) => {
   } catch {
     return url;
   }
-};
-
-/** L'extension d'un fichier en capitales (« PDF »), s'il en a une. */
-const typeOf = (name: string) => {
-  const dot = name.lastIndexOf(".");
-  return dot > 0 ? name.slice(dot + 1).toUpperCase() : undefined;
 };
 
 export function AttachmentList({
@@ -93,13 +86,15 @@ export function AttachmentList({
   const icon = (attachment: Attachment) => {
     const file = saved?.get(attachment.url);
     const missing = file !== undefined && !file.location;
+    const { type, Icon } = kindOf(attachment);
     return (
       <span
         className={styles.icon}
+        data-type={type}
         data-missing={missing || undefined}
         aria-hidden="true"
       >
-        {attachment.kind === "link" ? <Link size={18} /> : <Paper size={18} />}
+        <Icon size={18} />
         {missing && (
           <span className={styles.warning}>
             <AlertTriangle size={12} />
