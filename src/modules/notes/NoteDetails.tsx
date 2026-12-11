@@ -1,4 +1,4 @@
-// Panneaux détail de Notes : une note (maquette 05-notes/03-detail-note) et une matière
+// Détails de Notes : une note (maquette 05-notes/03-detail-note) et une matière
 // (05-notes/04-statistiques-matiere), avec leurs chiffres et leur influence.
 import {
   Apple,
@@ -13,6 +13,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/Card/Card";
+import { DetailColumns } from "@/components/DetailColumns/DetailColumns";
 import { LineChart } from "@/components/LineChart/LineChart";
 import { Section } from "@/components/Section/Section";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
@@ -61,85 +62,90 @@ export function GradeDetail({
 
   return (
     <div className={styles.detail} style={subjectStyle(grade.color)}>
-      <div className={styles.detailHero}>
-        <p className={styles.heroValue}>
-          {score.grade(grade)}
-          <small>/{score.scale}</small>
-        </p>
-        <span className={styles.heroChips}>
-          {showCoefficients && (
-            <span>
-              <Coefficient size={12} aria-hidden="true" />
-              {t("notes.coefficient", {
-                value: number.format(grade.coefficient),
-              })}
-            </span>
-          )}
-          {grade.classAverage !== undefined && (
-            <span>
-              <Apple size={12} aria-hidden="true" />
-              {t("notes.groupAverage", {
-                value: score.format(twenty(grade.classAverage) ?? 0),
-              })}
-            </span>
-          )}
-        </span>
-      </div>
-      <Section title={t("notes.details")}>
-        <Card rows>
-          {value !== undefined && (
-            <SettingRow
-              icon={Star}
-              tone="subject"
-              title={t("notes.scaled")}
-              text={t("notes.scaledText", { scale: other })}
-              value={`${number.format((value / 20) * other)}/${other}`}
-            />
-          )}
-          {grade.max !== undefined && (
-            <SettingRow
-              icon={Plus}
-              tone="subject"
-              title={t("notes.highest")}
-              text={t("notes.highestText")}
-              value={score.format(twenty(grade.max) ?? 0)}
-            />
-          )}
-          {grade.min !== undefined && (
-            <SettingRow
-              icon={Minus}
-              tone="subject"
-              title={t("notes.lowest")}
-              text={t("notes.lowestText")}
-              value={score.format(twenty(grade.min) ?? 0)}
-            />
-          )}
-        </Card>
-      </Section>
-      {(change !== undefined || gap !== undefined) && (
-        <Section title={t("notes.influenceTitle")}>
-          <Card rows>
-            {change !== undefined && (
-              <SettingRow
-                icon={Grades}
-                tone="subject"
-                title={t("notes.overall")}
-              >
-                {chip(change)}
-              </SettingRow>
+      <DetailColumns
+        aside={
+          (change !== undefined || gap !== undefined) && (
+            <Section title={t("notes.influenceTitle")}>
+              <Card rows>
+                {change !== undefined && (
+                  <SettingRow
+                    icon={Grades}
+                    tone="subject"
+                    title={t("notes.overall")}
+                  >
+                    {chip(change)}
+                  </SettingRow>
+                )}
+                {gap !== undefined && (
+                  <SettingRow
+                    icon={Apple}
+                    tone="subject"
+                    title={t("notes.toGroup")}
+                  >
+                    {chip(gap)}
+                  </SettingRow>
+                )}
+              </Card>
+            </Section>
+          )
+        }
+      >
+        <div className={styles.detailHero}>
+          <p className={styles.heroValue}>
+            {score.grade(grade)}
+            <small>/{score.scale}</small>
+          </p>
+          <span className={styles.heroChips}>
+            {showCoefficients && (
+              <span>
+                <Coefficient size={12} aria-hidden="true" />
+                {t("notes.coefficient", {
+                  value: number.format(grade.coefficient),
+                })}
+              </span>
             )}
-            {gap !== undefined && (
+            {grade.classAverage !== undefined && (
+              <span>
+                <Apple size={12} aria-hidden="true" />
+                {t("notes.groupAverage", {
+                  value: score.format(twenty(grade.classAverage) ?? 0),
+                })}
+              </span>
+            )}
+          </span>
+        </div>
+        <Section title={t("notes.details")}>
+          <Card rows>
+            {value !== undefined && (
               <SettingRow
-                icon={Apple}
+                icon={Star}
                 tone="subject"
-                title={t("notes.toGroup")}
-              >
-                {chip(gap)}
-              </SettingRow>
+                title={t("notes.scaled")}
+                text={t("notes.scaledText", { scale: other })}
+                value={`${number.format((value / 20) * other)}/${other}`}
+              />
+            )}
+            {grade.max !== undefined && (
+              <SettingRow
+                icon={Plus}
+                tone="subject"
+                title={t("notes.highest")}
+                text={t("notes.highestText")}
+                value={score.format(twenty(grade.max) ?? 0)}
+              />
+            )}
+            {grade.min !== undefined && (
+              <SettingRow
+                icon={Minus}
+                tone="subject"
+                title={t("notes.lowest")}
+                text={t("notes.lowestText")}
+                value={score.format(twenty(grade.min) ?? 0)}
+              />
             )}
           </Card>
         </Section>
-      )}
+      </DetailColumns>
     </div>
   );
 }
@@ -175,38 +181,45 @@ export function SubjectDetail({ summary }: { summary: SubjectSummary }) {
 
   return (
     <div className={styles.detail} style={subjectStyle(summary.color)}>
-      <div className={styles.detailHero} data-subject>
-        <small>{t("notes.studentAverage")}</small>
-        <p className={styles.heroValue}>
-          {summary.average === undefined ? "-" : score.format(summary.average)}
-          <small>/{score.scale}</small>
-        </p>
-        <div className={styles.heroChart}>
-          <LineChart
-            points={points}
-            label={t("notes.evolution")}
-            formatDate={value => date.format(value)}
-            formatValue={score.format}
-            hover={false}
-          />
+      <DetailColumns
+        aside={
+          rows.length > 0 && (
+            <Section title={t("notes.stats.title")}>
+              <Card rows>
+                {rows.map(row => (
+                  <SettingRow
+                    key={row.title}
+                    icon={row.icon}
+                    tone="subject"
+                    title={row.title}
+                    text={row.text}
+                    value={score.format(row.value ?? 0)}
+                  />
+                ))}
+              </Card>
+            </Section>
+          )
+        }
+      >
+        <div className={styles.detailHero} data-subject>
+          <small>{t("notes.studentAverage")}</small>
+          <p className={styles.heroValue}>
+            {summary.average === undefined
+              ? "-"
+              : score.format(summary.average)}
+            <small>/{score.scale}</small>
+          </p>
+          <div className={styles.heroChart}>
+            <LineChart
+              points={points}
+              label={t("notes.evolution")}
+              formatDate={value => date.format(value)}
+              formatValue={score.format}
+              hover={false}
+            />
+          </div>
         </div>
-      </div>
-      {rows.length > 0 && (
-        <Section title={t("notes.stats.title")}>
-          <Card rows>
-            {rows.map(row => (
-              <SettingRow
-                key={row.title}
-                icon={row.icon}
-                tone="subject"
-                title={row.title}
-                text={row.text}
-                value={score.format(row.value ?? 0)}
-              />
-            ))}
-          </Card>
-        </Section>
-      )}
+      </DetailColumns>
     </div>
   );
 }

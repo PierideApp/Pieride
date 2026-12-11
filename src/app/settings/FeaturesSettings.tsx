@@ -11,6 +11,7 @@ import {
   Cutlery,
   Folder,
   Grades,
+  InfoBox,
   Tasks,
   Trash,
 } from "@getpapillon/papicons";
@@ -31,6 +32,7 @@ import { visibleModules } from "@/modules/registry";
 import { accountManager } from "@/services";
 import { capabilitiesOf } from "@/services/shared/plugin";
 import {
+  DETAIL_MODES,
   GRADE_SCALES,
   TASKS_LAYOUTS,
   useSettingsStore,
@@ -45,6 +47,7 @@ export function FeaturesSettings({ account }: SettingsSectionProps) {
   const { t } = useTranslation();
   const gradeScale = useSettingsStore(state => state.gradeScale);
   const tasksLayout = useSettingsStore(state => state.tasksLayout);
+  const detailMode = useSettingsStore(state => state.detailMode);
   const setPreference = useSettingsStore(state => state.setPreference);
   const capabilities = capabilitiesOf(account?.kinds ?? []);
   const available = new Set(
@@ -55,6 +58,28 @@ export function FeaturesSettings({ account }: SettingsSectionProps) {
 
   return (
     <>
+      <Section title={t("settings.features.details")}>
+        <Card rows>
+          <SettingRow
+            icon={InfoBox}
+            title={t("settings.features.detailMode")}
+            titleId="features-detail"
+            text={t("settings.features.detailModeText")}
+          >
+            <Segmented
+              name="detailMode"
+              labelledBy="features-detail"
+              value={detailMode}
+              options={DETAIL_MODES.map(mode => ({
+                value: mode,
+                label: t(`settings.features.${mode}`),
+              }))}
+              onChange={mode => setPreference("detailMode", mode)}
+            />
+          </SettingRow>
+        </Card>
+      </Section>
+
       {available.has("notes") && (
         <Section title={t("modules.notes")}>
           <Card rows>

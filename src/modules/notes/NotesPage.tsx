@@ -25,7 +25,11 @@ import { useNow } from "@/hooks/useNow";
 import { matches } from "@/lib/search";
 import type { ModulePageProps } from "@/modules/registry";
 import { useAccountStore } from "@/stores/accounts";
-import { type DetailContent, useDetailStore } from "@/stores/detail";
+import {
+  type DetailContent,
+  useDetailStore,
+  usePanelOpen,
+} from "@/stores/detail";
 import { useSettingsStore } from "@/stores/settings";
 
 import { GradesTable } from "./GradesTable";
@@ -48,6 +52,7 @@ export function NotesPage({ module }: ModulePageProps) {
   const method = useSettingsStore(state => state.averageMethod);
   const openDetail = useDetailStore(state => state.open);
   const detailOpen = useDetailStore(state => state.content !== null);
+  const panelOpen = usePanelOpen();
   const formats = useDateFormats();
   const now = useNow();
   const data = useGrades(accountId);
@@ -144,7 +149,7 @@ export function NotesPage({ module }: ModulePageProps) {
         ]}
         onChange={setTab}
       />
-      {!detailOpen && (
+      {!panelOpen && (
         <div className={styles.search}>
           <SearchField
             value={query}
@@ -222,7 +227,7 @@ export function NotesPage({ module }: ModulePageProps) {
       <>
         <div className={styles.top}>
           <AverageCard grades={periodGrades} period={period} />
-          {!detailOpen && (
+          {!panelOpen && (
             <StatsCard
               period={period}
               subjects={summarize(periodGrades, averages)}
@@ -262,7 +267,7 @@ export function NotesPage({ module }: ModulePageProps) {
       actions={actions}
       flat
     >
-      <div className={styles.page} data-detail-open={detailOpen || undefined}>
+      <div className={styles.page} data-detail-open={panelOpen || undefined}>
         {body}
       </div>
     </Page>
