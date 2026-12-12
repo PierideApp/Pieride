@@ -1,6 +1,17 @@
 // Notes, d'après les maquettes 05-notes et leur générateur (pieride_design/design/_src,
 // `average_card`, `stats_card`, `latest_row`, `subject_card`, `nouvelles`, `detail`).
+@use "../../styles/compact" as *;
 @use "../../styles/subject" as *;
+
+@mixin narrow {
+  [data-detail-open] & {
+    @content;
+  }
+
+  @include compact {
+    @content;
+  }
+}
 
 .page {
   display: flex;
@@ -48,7 +59,7 @@
   grid-template-columns: minmax(0, 700fr) minmax(0, 404fr);
   gap: var(--space-4);
 
-  [data-detail-open] & {
+  @include narrow {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -228,7 +239,7 @@ $stat-tones: (
   padding: 0;
   list-style: none;
 
-  [data-detail-open] & {
+  @include narrow {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 
     li:nth-child(n + 4) {
@@ -315,7 +326,7 @@ $stat-tones: (
   column-gap: var(--space-4);
   columns: 3;
 
-  [data-detail-open] & {
+  @include narrow {
     columns: 2;
   }
 }
@@ -465,6 +476,14 @@ $stat-tones: (
     &[data-end] {
       text-align: right;
     }
+
+    @include compact {
+      padding: 0 var(--space-3);
+
+      &[data-secondary] {
+        display: none;
+      }
+    }
   }
 
   th {
@@ -517,8 +536,12 @@ $stat-tones: (
   }
 
   td button {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
     padding: 0;
     border: none;
+    text-overflow: ellipsis;
     font-size: 13.5px;
     font-weight: 600;
     background: none;
@@ -527,9 +550,21 @@ $stat-tones: (
 }
 
 .tableSubject {
+  max-width: 240px;
+  overflow: hidden;
   font-size: 13.5px;
   font-weight: 700;
+  text-overflow: ellipsis;
   color: var(--subject-shown);
+
+  @include compact {
+    max-width: 160px;
+  }
+}
+
+.tableTitle {
+  width: 30%;
+  max-width: 0;
 }
 
 .tableMuted {

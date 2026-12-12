@@ -1,5 +1,7 @@
 // Actualités, d'après la maquette 06-vie-scolaire/01-actualites (pieride_design/design/_src,
-// `news`) : liste de 420 px, lecture à côté.
+// `news`) : liste de 420 px au plus, lecture à côté.
+@use "../../styles/compact" as *;
+
 .page {
   display: flex;
   flex: 1;
@@ -24,7 +26,7 @@
 .layout {
   display: grid;
   flex: 1;
-  grid-template-columns: 420px minmax(0, 1fr);
+  grid-template-columns: clamp(240px, 44%, 420px) minmax(0, 1fr);
   gap: var(--space-4);
   min-height: 0;
 }
@@ -136,6 +138,10 @@
 .reader {
   padding: var(--space-6);
   overflow: hidden auto;
+
+  @include compact {
+    padding: var(--space-5);
+  }
 }
 
 .readerHead {
@@ -169,6 +175,11 @@
   font-weight: 700;
   letter-spacing: -0.6px;
   line-height: 34px;
+
+  @include compact {
+    font-size: 20px;
+    line-height: 28px;
+  }
 }
 
 // « Ce sondage se remplit sur PRONOTE », entre le titre et le texte.

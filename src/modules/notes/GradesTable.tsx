@@ -99,14 +99,14 @@ export function GradesTable({
             <th scope="col">{t("notes.table.title")}</th>
             {header("date", t("notes.table.date"))}
             {showCoefficients && (
-              <th scope="col" data-end>
+              <th scope="col" data-end data-secondary>
                 {t("notes.table.coefficient")}
               </th>
             )}
-            <th scope="col" data-end>
+            <th scope="col" data-end data-secondary>
               {t("notes.table.class")}
             </th>
-            <th scope="col" data-end>
+            <th scope="col" data-end data-secondary>
               {t("notes.table.influence")}
             </th>
             {header("value", t("notes.table.value"))}
@@ -125,7 +125,7 @@ export function GradesTable({
                 <td className={styles.tableSubject}>
                   <span aria-hidden="true">{grade.emoji}</span> {grade.label}
                 </td>
-                <td>
+                <td className={styles.tableTitle}>
                   <button
                     type="button"
                     onClick={event => {
@@ -139,16 +139,16 @@ export function GradesTable({
                 </td>
                 <td className={styles.tableMuted}>{date.format(grade.date)}</td>
                 {showCoefficients && (
-                  <td className={styles.tableMuted} data-end>
+                  <td className={styles.tableMuted} data-end data-secondary>
                     {coefficient.format(grade.coefficient)}
                   </td>
                 )}
-                <td className={styles.tableMuted} data-end>
+                <td className={styles.tableMuted} data-end data-secondary>
                   {grade.classAverage === undefined
                     ? "-"
                     : score.format((grade.classAverage / grade.outOf) * 20)}
                 </td>
-                <td data-end>
+                <td data-end data-secondary>
                   {change !== undefined && (
                     <span
                       className={styles.influence}

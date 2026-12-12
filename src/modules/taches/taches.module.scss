@@ -1,5 +1,6 @@
 // Tâches, d'après les maquettes 04-taches et leur générateur (pieride_design/design/_src,
 // `summary`, `board_columns`, `task_card`, `list_row_task`, `task_inspector`).
+@use "../../styles/compact" as *;
 @use "../../styles/subject" as *;
 
 .page {
@@ -58,6 +59,10 @@
   display: flex;
   flex-direction: column;
   width: 172px;
+
+  @include compact {
+    width: auto;
+  }
 
   b {
     font-size: 15px;
