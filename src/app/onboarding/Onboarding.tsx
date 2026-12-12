@@ -59,7 +59,7 @@ export function Onboarding() {
         </div>
       </aside>
 
-      <main className={styles.panel}>
+      <main className={styles.panel} data-tauri-drag-region>
         <WindowControls />
         {step !== "pronote" && <BackButton onClick={back} />}
         {step === "profile" && (

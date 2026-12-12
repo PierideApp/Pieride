@@ -19,7 +19,7 @@ export function DetailHeader({
   return (
     <>
       {!modal && (
-        <header className={styles.detailBar} data-tauri-drag-region>
+        <header className={styles.detailBar} data-tauri-drag-region="deep">
           <button
             type="button"
             className={styles.detailClose}
