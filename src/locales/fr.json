@@ -121,7 +121,7 @@
     "enter": "Entrée"
   },
   "detail": {
-    "close": "Fermer le détail",
+    "close": "Fermer le panneau",
     "hint": "Échap pour fermer"
   },
   "accueil": {
@@ -242,6 +242,8 @@
     "canceledCount_one": "{{count}} annulé",
     "canceledCount_other": "{{count}} annulés",
     "endsAt": "fin à {{time}}",
+    "continuesNextDay": "Se poursuit le lendemain",
+    "continuedFromPreviousDay": "Suite de la veille",
     "minutes_one": "{{count}} min",
     "minutes_other": "{{count}} min",
     "hours_one": "{{count}} heure",
@@ -290,7 +292,17 @@
     "dueTomorrow": "Pour demain",
     "dueOn": "Pour {{day}}",
     "wholeClass": "Classe entière",
-    "updated": "Mis à jour par {{service}} à {{time}}"
+    "updated": "Mis à jour par {{service}} à {{time}}",
+    "calendars": "Calendriers",
+    "weekend": "Week-end",
+    "addCalendar": "Ajouter un calendrier",
+    "manageCalendars": "Gérer les calendriers",
+    "allDay": "Journée entière",
+    "eventCount_one": "{{count}} événement",
+    "eventCount_other": "{{count}} événements",
+    "eventDetails": "Détails de l'événement",
+    "eventDescription": "Description",
+    "calendar": "Calendrier"
   },
   "taches": {
     "search": "Rechercher des tâches",
@@ -714,11 +726,6 @@
       }
     },
     "features": {
-      "details": "Détails",
-      "detailMode": "Affichage des détails",
-      "detailModeText": "D'un cours, d'une note ou d'une tâche : à côté de la page, ou au centre",
-      "panel": "Panneau latéral",
-      "modal": "Fenêtre",
       "gradeScale": "Échelle des notes",
       "gradeScaleText": "Notation par défaut dans l'interface",
       "outOf": "Sur {{scale}}",
@@ -793,7 +800,15 @@
       "failed": "Ça n'a pas marché. Réessaie dans un instant.",
       "secretsLeft": "Le compte est supprimé, mais ses identifiants sont restés dans le trousseau : Piéride réessaiera au prochain démarrage.",
       "addAccount": "Ajouter un compte",
-      "addOffline": "Créer un compte hors ligne"
+      "addOffline": "Créer un compte hors ligne",
+      "addCalendar": "Ajouter un calendrier",
+      "manage": "Gérer",
+      "hidden": "Masqué",
+      "hideCalendar": "Masquer le calendrier",
+      "showCalendar": "Afficher le calendrier",
+      "calendarLink": "Lien iCal",
+      "calendarVerified": "Lien iCal · vérifié {{time}}",
+      "calendarError": "Le lien ne répond plus"
     },
     "signOut": {
       "label": "Se déconnecter",
@@ -1089,6 +1104,38 @@
     "version": "Version {{version}}",
     "since": "Disponible depuis le {{date}}",
     "confirm": "C'est parti !"
+  },
+  "ical": {
+    "eyebrow": "Calendrier iCal",
+    "addCalendar": "Ajouter un calendrier",
+    "addSubtitle": "Ses événements s'affichent dans ton emploi du temps, à côté de tes cours.",
+    "addText": "Un calendrier externe en lecture seule : ses événements apparaissent dans Cours, avec sa couleur. L'adresse complète reste secrète : elle va dans le trousseau, jamais dans la base ni dans les journaux.",
+    "name": "Nom",
+    "namePlaceholder": "Emploi du temps L2 Informatique",
+    "url": "Adresse du calendrier",
+    "color": "Couleur",
+    "whereIsLink": "Où trouver le lien ?",
+    "helpLinkTitle": "Lien iCal",
+    "helpLinkText": "L'adresse se termine souvent par .ics",
+    "sourceLinkText": "ADE, Hyperplanning, club...",
+    "sourceProvidersText": "avec le lien iCal privé",
+    "readOnlyNote": "Lecture seule : Piéride vérifie le calendrier toutes les 30 minutes. Pour modifier un événement, passe par l'application d'origine.",
+    "helpLink": "Copie l'adresse du calendrier telle que ton service la donne : elle commence par https:// ou webcal:// et se termine souvent par .ics.",
+    "helpProvidersTitle": "Google, Outlook, iCloud",
+    "helpProvidersText": "Le lien privé est dans les paramètres du calendrier",
+    "helpProviders": "Dans les paramètres de ton calendrier, cherche « Adresse privée », « Publier » ou « Partager » : copie l'adresse iCal (souvent une longue adresse avec un jeton). Ne la partage à personne : quiconque l'a voit ton calendrier.",
+    "add": "Ajouter",
+    "save": "Enregistrer",
+    "manageCalendar": "Gérer le calendrier",
+    "hideCalendar": "Masquer ce calendrier",
+    "invalidUrl": "Cette adresse n'est pas une adresse valide.",
+    "emptyName": "Donne un nom à ton calendrier.",
+    "httpNotAllowed": "L'adresse doit commencer par https:// ou webcal://.",
+    "unreachable": "Le lien ne répond pas. Vérifie l'adresse et ta connexion.",
+    "alreadyAdded": "Ce calendrier est déjà ajouté à ce compte.",
+    "checkFailed": "Le lien ne répond pas ou ce n'est pas un calendrier. Vérifie l'adresse.",
+    "failed": "Ça n'a pas marché. Réessaie dans un instant.",
+    "noAccount": "Crée d'abord un compte, puis ajoute-lui un calendrier."
   },
   "dialog": {
     "cancel": "Annuler",

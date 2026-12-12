@@ -2,7 +2,14 @@
 // icône, puis une liste de choix rangés par groupes, le choix en cours coché. Se ferme au clic
 // dehors ou avec Échap ; les flèches passent d'un choix à l'autre.
 import { Check, ChevronDown, type Home } from "@getpapillon/papicons";
-import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 
 import styles from "./Menu.module.scss";
 
@@ -14,8 +21,12 @@ export type MenuItem =
       label: string;
       /** Précision après le libellé (« une colonne par jour »). */
       hint?: string;
+      /** Pastille de couleur avant le libellé (menu « Calendriers »). */
+      color?: string;
       icon?: typeof Home;
       checked?: boolean;
+      /** La liste reste ouverte après le choix (cases à cocher, menu « Calendriers »). */
+      keepOpen?: boolean;
       onSelect: () => void;
     };
 
@@ -137,11 +148,21 @@ export function Menu({
                 tabIndex={-1}
                 onClick={() => {
                   item.onSelect();
+                  if (item.keepOpen) {
+                    return;
+                  }
                   setOpen(false);
                   trigger.current?.focus();
                 }}
               >
                 {item.icon && <item.icon size={16} aria-hidden="true" />}
+                {item.color && (
+                  <span
+                    className={styles.dot}
+                    style={{ "--dot": item.color } as CSSProperties}
+                    aria-hidden="true"
+                  />
+                )}
                 <span className={styles.label}>
                   {item.label}
                   {item.hint && <small>{item.hint}</small>}

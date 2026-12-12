@@ -14477,7 +14477,7 @@
       "updated": 1792500000000,
       "link": null,
       "locked": false,
-      "text": "calendars (plus tard)\n\nid · name · color · visible\nkind  local, ical, officiel\nurl (vide si local)",
+      "text": "calendriers iCal : colonnes de services\n\nservices.name · color · hidden\nservices.instance_url = origine seule\nadresse complète = secret (trousseau)\n(pas de table calendars)",
       "originalText": "calendars (plus tard)\n\nid · name · color · visible\nkind  local, ical, officiel\nurl (vide si local)",
       "fontSize": 18,
       "fontFamily": 8,

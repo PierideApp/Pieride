@@ -59,8 +59,24 @@ root.render(startScreen(i18n.t("app.loading"), "status"));
 const fail = (error: unknown) => report("app", error);
 
 // La base doit être à jour avant le premier écran qui la lit.
+// Si la migration ne répond jamais (base verrouillée par une autre instance,
+// commande Rust bloquée…), ne pas rester sur « Chargement… » sans fin : afficher
+// l'écran d'erreur, avec le bouton Réessayer du splash. Si la migration aboutit
+// après le délai, l'app s'affiche quand même et remplace l'erreur.
+const MIGRATION_TIMEOUT_MS = 10_000;
+let migrationSettled = false;
+const migrationTimeout = setTimeout(() => {
+  if (!migrationSettled) {
+    reportError(
+      new Error("La migration de la base n'a pas répondu"),
+      "errors.database"
+    );
+  }
+}, MIGRATION_TIMEOUT_MS);
 migrateDatabase().then(
   () => {
+    migrationSettled = true;
+    clearTimeout(migrationTimeout);
     root.render(
       <StrictMode>
         <ErrorBoundary>
@@ -73,6 +89,8 @@ migrateDatabase().then(
     createTray().catch(fail);
   },
   (error: unknown) => {
+    migrationSettled = true;
+    clearTimeout(migrationTimeout);
     reportError(error, "errors.database");
   }
 );

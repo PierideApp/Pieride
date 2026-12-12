@@ -24,7 +24,8 @@ import { useHomework } from "@/hooks/useHomework";
 import { useNews } from "@/hooks/useNews";
 import { useNow } from "@/hooks/useNow";
 import { useTimetable } from "@/hooks/useTimetable";
-import { sameDay, shiftDay, startOfDay } from "@/lib/week";
+import { shiftDay, startOfDay } from "@/lib/week";
+import { dayCourses, todayRemaining } from "@/modules/accueil/upcoming";
 import { useToggleHomework } from "@/modules/taches/toggle";
 import { capabilitiesOf, type Capability } from "@/services/shared/plugin";
 import { useAccountStore } from "@/stores/accounts";
@@ -211,17 +212,14 @@ export function AccueilPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editing]);
 
+  // Les événements d'un calendrier activé comptent parmi les cours du jour,
+  // comme dans Cours (issue #58, précision de Nathanaël) ; un calendrier masqué
+  // n'arrive déjà plus ici, `loadCourses` ne le lit pas.
   const remaining =
-    week.status === "ready"
-      ? week.data.filter(
-          course => sameDay(course.from, today) && course.to > now
-        )
-      : [];
+    week.status === "ready" ? todayRemaining(week.data, today, now) : [];
   const held = remaining.filter(course => course.status !== "canceled");
   const nextCourses =
-    nextWeek.status === "ready"
-      ? nextWeek.data.filter(course => sameDay(course.from, nextDay))
-      : [];
+    nextWeek.status === "ready" ? dayCourses(nextWeek.data, nextDay) : [];
   const tasks =
     homework.status === "ready"
       ? homework.data.filter(item => item.dueAt >= today)

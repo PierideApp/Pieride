@@ -182,3 +182,12 @@
     color: var(--color-text-3);
   }
 }
+
+// Pastille de couleur d'un calendrier ou d'un service (menu « Calendriers »).
+.dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--dot);
+}

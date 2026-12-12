@@ -6,7 +6,7 @@ import { and, eq, gte, lt } from "drizzle-orm";
 import { db } from "@/database";
 import { courses, services, subjects } from "@/database/schema";
 import { htmlToText } from "@/lib/html";
-import { subjectLook } from "@/lib/subjects";
+import { defaultSubjectColor, subjectLook } from "@/lib/subjects";
 import type { Course, ServiceKind } from "@/services/shared/models";
 
 import { Source } from "./useQuery";
@@ -21,6 +21,8 @@ export interface CourseView extends Course {
   label: string;
   color: string;
   emoji: string;
+  /** Nom choisi par l'élève pour le calendrier iCal qui fournit cet événement. */
+  calendarName?: string;
 }
 
 export async function loadCourses(
@@ -32,6 +34,8 @@ export async function loadCourses(
     .select({
       course: courses,
       service: services.kind,
+      serviceName: services.name,
+      serviceColor: services.color,
       displayName: subjects.displayName,
       color: subjects.color,
       emoji: subjects.emoji,
@@ -48,28 +52,43 @@ export async function loadCourses(
     .where(
       and(
         eq(services.accountId, accountId),
+        // Un calendrier iCal masqué disparaît partout (issue #58).
+        eq(services.hidden, false),
         gte(courses.from, from),
         lt(courses.from, to)
       )
     )
     .orderBy(courses.from);
-  return rows.map(({ course, service, ...chosen }) => ({
-    id: course.id,
-    subject: course.subject,
-    from: course.from,
-    to: course.to,
-    room: course.room ?? undefined,
-    teacher: course.teacher ?? undefined,
-    group: course.group ?? undefined,
-    status: course.status ?? undefined,
-    contents: course.contents?.map(content => ({
-      ...content,
-      description: content.description && htmlToText(content.description),
-    })),
-    serviceId: course.serviceId,
-    service,
-    ...subjectLook(course.subject, chosen),
-  }));
+  return rows.map(
+    ({ course, service, serviceName, serviceColor, ...chosen }) => ({
+      id: course.id,
+      subject: course.subject,
+      from: course.from,
+      to: course.to,
+      room: course.room ?? undefined,
+      teacher: course.teacher ?? undefined,
+      group: course.group ?? undefined,
+      status: course.status ?? undefined,
+      allDay: course.allDay || undefined,
+      description: course.description ?? undefined,
+      contents: course.contents?.map(content => ({
+        ...content,
+        description: content.description && htmlToText(content.description),
+      })),
+      serviceId: course.serviceId,
+      service,
+      calendarName: serviceName ?? undefined,
+      // Un événement iCal prend la couleur de son calendrier, pas celle d'une matière :
+      // il n'en a pas, la synchro n'en crée pas (`AccountManager.timetable`).
+      ...(service === "ical"
+        ? {
+            label: course.subject,
+            color: serviceColor ?? defaultSubjectColor(course.subject),
+            emoji: "📅",
+          }
+        : subjectLook(course.subject, chosen)),
+    })
+  );
 }
 
 const source = new Source<CourseView[]>("courses", "subjects");

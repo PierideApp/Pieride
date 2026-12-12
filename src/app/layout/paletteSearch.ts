@@ -39,11 +39,15 @@ export function searchIndex(
       (a, b) => near(a.dueAt) - near(b.dueAt)
     ),
     courses: pick(
+      // Un événement iCal activé se cherche comme un cours (issue #58,
+      // précision de Nathanaël) ; un calendrier masqué n'arrive déjà plus ici,
+      // `loadCourses` ne le lit pas (`hooks/useTimetable.ts`).
       index.courses,
       query,
       course =>
         [
           course.label,
+          course.calendarName,
           course.teacher,
           course.room,
           ...(course.contents ?? []).flatMap(content => [
