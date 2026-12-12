@@ -218,6 +218,27 @@ describe("AccountManager", () => {
     });
   });
 
+  it("ne synchronise plus un service masqué, et reprend quand il est réaffiché", async () => {
+    const { db, manager } = await setup();
+    await manager.refresh("camille", "TIMETABLE", NOW);
+    expect(connect).toHaveBeenCalledOnce();
+
+    // Masqué : la synchro ne le redemande plus, ses données restent en base.
+    await manager.updateCalendar("pronote-1", { hidden: true });
+    timetable = async () => [course("nouveau", at(28, 10))];
+    await manager.refresh("camille", "TIMETABLE", LATER);
+    expect(connect).toHaveBeenCalledOnce();
+    expect(await db.select().from(courses)).toHaveLength(2);
+
+    // Réaffiché : la synchro reprend et remplace les données.
+    await manager.updateCalendar("pronote-1", { hidden: false });
+    await manager.refresh("camille", "TIMETABLE", LATER);
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect((await db.select().from(courses)).map(row => row.id)).toEqual([
+      "nouveau",
+    ]);
+  });
+
   it("marque le service à reconnecter et ne note que le type d'erreur", async () => {
     const { db, manager } = await setup();
     timetable = async () => {

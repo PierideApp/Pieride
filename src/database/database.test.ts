@@ -38,6 +38,7 @@ describe("migrate", () => {
       ["0008_periodes_assiduite"],
       ["0009_periode_par_defaut"],
       ["0010_matieres_meme_nom"],
+      ["0011_calendriers_ical"],
     ]);
   });
 
@@ -101,9 +102,12 @@ describe("migrate", () => {
       .insert(services)
       .values({ id: "s1", accountId: "camille", kind: "pronote" });
     // Ce que drizzle-kit écrit pour modifier une colonne de `services`.
+    // Depuis la migration 0011, `services` a 11 colonnes (`name`, `color`,
+    // `hidden` en plus) : les colonnes sont listées explicitement, sinon
+    // `SELECT *` fournit 11 valeurs pour une table de 8 colonnes.
     const rebuild = `PRAGMA foreign_keys=OFF;
-      CREATE TABLE __new_services (id text PRIMARY KEY NOT NULL, account_id text NOT NULL REFERENCES accounts(id) ON DELETE cascade, kind text NOT NULL, instance_url text, needs_login integer DEFAULT false NOT NULL, created_at integer DEFAULT (unixepoch() * 1000) NOT NULL, auth_step text, auth_failure text);
-      INSERT INTO __new_services SELECT * FROM services;
+      CREATE TABLE __new_services (id text PRIMARY KEY NOT NULL, account_id text NOT NULL REFERENCES accounts(id) ON DELETE cascade, kind text NOT NULL, instance_url text, name text, color text, hidden integer DEFAULT false NOT NULL, needs_login integer DEFAULT false NOT NULL, created_at integer DEFAULT (unixepoch() * 1000) NOT NULL, auth_step text, auth_failure text);
+      INSERT INTO __new_services (id, account_id, kind, instance_url, name, color, hidden, needs_login, created_at, auth_step, auth_failure) SELECT id, account_id, kind, instance_url, name, color, hidden, needs_login, created_at, auth_step, auth_failure FROM services;
       DROP TABLE services;
       ALTER TABLE __new_services RENAME TO services;
       PRAGMA foreign_keys=ON;`;

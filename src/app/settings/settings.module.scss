@@ -165,8 +165,38 @@
   color: var(--color-text-2);
 }
 
+// Rond « × » avec « Échap » dessous, sous les boutons de la fenêtre.
 .close {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   margin-top: var(--space-6);
+  padding: 0;
+  border: none;
+  color: var(--color-text-2);
+  background: none;
+  cursor: pointer;
+
+  svg {
+    box-sizing: content-box;
+    padding: 9px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-round);
+    background: var(--color-surface);
+  }
+
+  kbd {
+    border: none;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-3);
+    background: none;
+  }
+
+  &:hover svg {
+    color: var(--color-text);
+  }
 }
 
 .hint {
@@ -177,6 +207,36 @@
 .error {
   margin: var(--space-2) var(--space-1) 0;
   color: var(--color-error);
+}
+
+// Erreur d'un champ, juste sous le champ concerné (charte Pieride :
+// « Composants », thème clair — erreur #D93A4A, texte SN Pro Semi bold
+// 12-13 px, icône Papicons AlertCircle 16 px). Le champ en erreur prend la
+// bordure rouge, y compris au focus ; le message disparaît dès que le champ
+// est corrigé (voir AddCalendarDialog).
+.fieldError input {
+  border-color: var(--color-error);
+
+  &:focus {
+    border-color: var(--color-error);
+    outline: 1px solid var(--color-error);
+  }
+}
+
+.fieldErrorText {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--color-error);
+
+  svg {
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
 }
 
 // Une carte qui entoure un contenu libre (couleurs, champ, aperçu) plutôt que des lignes.
@@ -450,6 +510,115 @@ li[draggable] {
   &::backdrop {
     background: var(--color-overlay);
   }
+}
+
+// Formulaire d'ajout d'un calendrier iCal, dans la fenêtre d'ajout de compte.
+.calendarForm {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.calendarEyebrow {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-accent-text);
+}
+
+.calendarTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 28px;
+  line-height: 1.25;
+}
+
+.calendarText {
+  margin: var(--space-3) 0 var(--space-4);
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+
+.calendarFields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calendarLabel {
+  margin: var(--space-5) 0 var(--space-2);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-2);
+}
+
+.calendarHelp {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.calendarCheck {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+// Fenêtre « Ajouter un calendrier » : plus large que les autres fenêtres de compte,
+// pour les deux colonnes de la maquette (sources à gauche, formulaire à droite).
+.calendarDialog {
+  width: min(860px, calc(100% - 2 * var(--space-6)));
+}
+
+// Deux colonnes de la maquette : sources à gauche, nom / adresse / couleur à droite.
+.calendarColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: var(--space-5);
+  align-items: start;
+}
+
+.calendarSources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.calendarDetails {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.calendarNote {
+  margin: var(--space-2) 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-2);
+}
+
+.calendarFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-6);
+}
+
+// Pastille de couleur d'un calendrier iCal, devant son nom (Paramètres > Comptes liés).
+.calendarDot {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-round);
+  flex: none;
 }
 
 .dialogClose {

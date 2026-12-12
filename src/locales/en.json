@@ -121,7 +121,7 @@
     "enter": "Enter"
   },
   "detail": {
-    "close": "Close details",
+    "close": "Close the panel",
     "hint": "Esc to close"
   },
   "accueil": {
@@ -242,6 +242,8 @@
     "canceledCount_one": "{{count}} canceled",
     "canceledCount_other": "{{count}} canceled",
     "endsAt": "ends at {{time}}",
+    "continuesNextDay": "Continues tomorrow",
+    "continuedFromPreviousDay": "Continued from yesterday",
     "minutes_one": "{{count}} min",
     "minutes_other": "{{count}} min",
     "hours_one": "{{count}} hour",
@@ -290,7 +292,17 @@
     "dueTomorrow": "Due tomorrow",
     "dueOn": "Due {{day}}",
     "wholeClass": "Whole class",
-    "updated": "Updated by {{service}} at {{time}}"
+    "updated": "Updated by {{service}} at {{time}}",
+    "calendars": "Calendars",
+    "weekend": "Weekend",
+    "addCalendar": "Add a calendar",
+    "manageCalendars": "Manage calendars",
+    "allDay": "All day",
+    "eventCount_one": "{{count}} event",
+    "eventCount_other": "{{count}} events",
+    "eventDetails": "Event details",
+    "eventDescription": "Description",
+    "calendar": "Calendar"
   },
   "taches": {
     "search": "Search tasks",
@@ -714,11 +726,6 @@
       }
     },
     "features": {
-      "details": "Details",
-      "detailMode": "Details display",
-      "detailModeText": "Of a class, a grade or a task: beside the page, or in the middle",
-      "panel": "Side panel",
-      "modal": "Window",
       "gradeScale": "Grade scale",
       "gradeScaleText": "Default scale in the interface",
       "outOf": "Out of {{scale}}",
@@ -793,7 +800,15 @@
       "failed": "That didn't work. Try again in a moment.",
       "secretsLeft": "The account is removed, but its credentials stayed in the keychain: Piéride will try again on next launch.",
       "addAccount": "Add an account",
-      "addOffline": "Create an offline account"
+      "addOffline": "Create an offline account",
+      "addCalendar": "Add a calendar",
+      "manage": "Manage",
+      "hidden": "Hidden",
+      "hideCalendar": "Hide calendar",
+      "showCalendar": "Show calendar",
+      "calendarLink": "iCal link",
+      "calendarVerified": "iCal link · checked {{time}}",
+      "calendarError": "The link no longer responds"
     },
     "signOut": {
       "label": "Sign out",
@@ -1095,6 +1110,38 @@
     "version": "Version {{version}}",
     "since": "Available since {{date}}",
     "confirm": "Let's go!"
+  },
+  "ical": {
+    "eyebrow": "iCal calendar",
+    "addCalendar": "Add a calendar",
+    "addSubtitle": "Its events show up in your timetable, next to your classes.",
+    "addText": "An external read-only calendar: its events show up in Timetable, in its colour. The full address stays secret: it goes to the keychain, never to the database or the logs.",
+    "name": "Name",
+    "namePlaceholder": "Timetable L2 Computer Science",
+    "url": "Calendar address",
+    "color": "Colour",
+    "whereIsLink": "Where is the link?",
+    "helpLinkTitle": "iCal link",
+    "helpLinkText": "The address often ends with .ics",
+    "sourceLinkText": "ADE, Hyperplanning, club...",
+    "sourceProvidersText": "with the private iCal link",
+    "readOnlyNote": "Read-only: Pieride checks the calendar every 30 minutes. To change an event, use the original app.",
+    "helpLink": "Copy the calendar address as your service gives it: it starts with https:// or webcal:// and often ends with .ics.",
+    "helpProvidersTitle": "Google, Outlook, iCloud",
+    "helpProvidersText": "The private link is in the calendar settings",
+    "helpProviders": "In your calendar settings, look for “Private address”, “Publish” or “Share”: copy the iCal address (often a long address with a token). Share it with no one: anyone who has it can see your calendar.",
+    "add": "Add",
+    "save": "Save",
+    "manageCalendar": "Manage calendar",
+    "hideCalendar": "Hide this calendar",
+    "invalidUrl": "This address is not a valid address.",
+    "emptyName": "Give your calendar a name.",
+    "httpNotAllowed": "The address must start with https:// or webcal://.",
+    "unreachable": "The link does not respond. Check the address and your connection.",
+    "alreadyAdded": "This calendar is already added to this account.",
+    "checkFailed": "The link does not respond or is not a calendar. Check the address.",
+    "failed": "That didn't work. Try again in a moment.",
+    "noAccount": "Create an account first, then add it a calendar."
   },
   "dialog": {
     "cancel": "Cancel",

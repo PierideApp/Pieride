@@ -418,6 +418,28 @@ export class AccountManager {
     await this.forgetFiles(serviceId, saved);
   }
 
+  /**
+   * Renomme un calendrier iCal, change sa couleur ou le masque/affiche (issue #58). Masquer
+   * ne supprime rien : la prochaine synchro repartira de zéro s'il est réaffiché.
+   */
+  async updateCalendar(
+    serviceId: string,
+    patch: Partial<{
+      name: string | null;
+      color: string | null;
+      hidden: boolean;
+    }>
+  ): Promise<void> {
+    await this.db.update(services).set(patch).where(eq(services.id, serviceId));
+    if (patch.hidden === true) {
+      // Masqué : on oublie la connexion en mémoire, comme `relinkService` :
+      // la prochaine synchro, s'il est réaffiché, se reconnecte et repart
+      // de zéro, au lieu de réutiliser la connexion mise en cache.
+      this.plugins.delete(serviceId);
+      this.auth.delete(serviceId);
+    }
+  }
+
   /** `wanted` : les données des modules affichés (`syncedCapabilities` du registre). */
   async refreshAll(
     accountId: string,
@@ -452,7 +474,11 @@ export class AccountManager {
       .select()
       .from(services)
       .where(
-        and(eq(services.accountId, accountId), eq(services.needsLogin, false))
+        and(
+          eq(services.accountId, accountId),
+          eq(services.needsLogin, false),
+          eq(services.hidden, false)
+        )
       );
     const idle = linked.filter(service => {
       const provided = SYNCED.filter(item =>
@@ -508,7 +534,13 @@ export class AccountManager {
         )
       )
       .where(
-        and(eq(services.accountId, accountId), eq(services.needsLogin, false))
+        and(
+          eq(services.accountId, accountId),
+          eq(services.needsLogin, false),
+          // Un calendrier iCal masqué ne se synchronise plus (issue #58) ; ses données
+          // restent en base, masquées par les lectures.
+          eq(services.hidden, false)
+        )
       );
     // `abs` : une horloge reculée ne bloque pas la synchro jusqu'à ce qu'elle rattrape.
     const due = linked.filter(
@@ -544,7 +576,11 @@ export class AccountManager {
       .select()
       .from(services)
       .where(
-        and(eq(services.accountId, accountId), eq(services.needsLogin, false))
+        and(
+          eq(services.accountId, accountId),
+          eq(services.needsLogin, false),
+          eq(services.hidden, false)
+        )
       );
     const changed = await Promise.all(
       linked.map(service => {
@@ -1095,7 +1131,7 @@ export class AccountManager {
     switch (capability) {
       case "TIMETABLE":
         return TIMETABLE
-          ? this.timetable(serviceId, TIMETABLE, now, found)
+          ? this.timetable(serviceId, TIMETABLE, now, found, plugin.kind)
           : null;
       case "HOMEWORK":
         return HOMEWORK ? this.homework(serviceId, HOMEWORK, now, found) : null;
@@ -1126,7 +1162,8 @@ export class AccountManager {
     serviceId: string,
     methods: CapabilityMethods["TIMETABLE"],
     now: Date,
-    found?: FoundFile[]
+    found?: FoundFile[],
+    kind?: ServiceKind
   ): Promise<Write[]> {
     const from = weekStart(now);
     const to = addDays(from, 7);
@@ -1157,10 +1194,14 @@ export class AccountManager {
     }
     return [
       this.db.delete(courses).where(week),
-      ...this.subjectsOf(
-        serviceId,
-        list.map(course => course.subject)
-      ),
+      // Un événement iCal n'est pas un cours : son titre ne devient pas une matière
+      // (Paramètres > Matières) et n'hérite d'aucune couleur ou emoji de matière.
+      ...(kind === "ical"
+        ? []
+        : this.subjectsOf(
+            serviceId,
+            list.map(course => course.subject)
+          )),
       ...(list.length > 0
         ? [
             this.db

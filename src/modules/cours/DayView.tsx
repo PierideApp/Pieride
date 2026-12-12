@@ -14,7 +14,12 @@ import {
 } from "@/hooks/useFormats";
 import { useHomework } from "@/hooks/useHomework";
 import type { CourseView } from "@/hooks/useTimetable";
-import { withBreaks } from "@/lib/timetable";
+import {
+  endsAtMidnight,
+  multiDaySegmentIds,
+  startsAtMidnight,
+  withBreaks,
+} from "@/lib/timetable";
 import { addDays, sameDay, shiftDay, weekDays } from "@/lib/week";
 import type { ModuleManifest } from "@/modules/registry";
 import { useSettingsStore } from "@/stores/settings";
@@ -37,6 +42,7 @@ export function DayView({
   now,
   selected,
   icon,
+  weekend: weekendProp,
   onOpen,
   onPickDay,
 }: {
@@ -48,24 +54,45 @@ export function DayView({
   now: Date;
   selected: string | null;
   icon: ModuleManifest["icon"];
+  /** Le week-end affiché (réglage, ou événement iCal un samedi/dimanche). */
+  weekend?: boolean;
   onOpen: (course: CourseView) => void;
   onPickDay: (day: Date) => void;
 }) {
   const { t } = useTranslation();
   const showBreaks = useSettingsStore(state => state.showBreaks);
-  const weekend = useSettingsStore(state => state.showWeekend);
+  const weekendSetting = useSettingsStore(state => state.showWeekend);
+  const weekend = weekendProp ?? weekendSetting;
   const formats = useDateFormats();
   const duration = useFormatDuration();
   const next = shiftDay(day, 1, weekend);
   const homework = useHomework(accountId, next);
 
   const list = courses.filter(course => sameDay(course.from, day));
-  const held = list.filter(course => course.status !== "canceled");
-  const canceled = list.length - held.length;
+  const allDay = list.filter(course => course.allDay);
+  const timed = list.filter(course => !course.allDay);
+  // Un événement iCal n'est pas un cours : il ne compte pas dans « N cours » ni dans « fin à ».
+  const school = timed.filter(course => course.service !== "ical");
+  const events = timed.filter(course => course.service === "ical");
+  const held = school.filter(course => course.status !== "canceled");
+  const canceled = school.length - held.length;
   const end = held[held.length - 1]?.to;
+  // Comme dans la vue semaine, un événement qui s'étale sur plusieurs jours ne va
+  // pas dans la liste des horaires : il s'affiche en haut, avec ses heures, une
+  // ligne par jour. Seuls les événements d'une seule journée restent dans la liste.
+  const multiDay = multiDaySegmentIds(
+    timed.filter(course => course.service === "ical")
+  );
+  const top = [...allDay, ...timed.filter(course => multiDay.has(course.id))];
+  const gridTimed = timed.filter(course => !multiDay.has(course.id));
   const entries = showBreaks
-    ? withBreaks(list)
-    : list.map(item => ({ kind: "course" as const, item }));
+    ? withBreaks(gridTimed)
+    : gridTimed.map(item => ({ kind: "course" as const, item }));
+  // Fin à minuit d'un segment : 24:00, pas 00:00.
+  const endLabel = (course: CourseView) =>
+    endsAtMidnight(course.from, course.to)
+      ? "24:00"
+      : formats.time.format(course.to);
 
   const heading = sameDay(day, now)
     ? t("cours.today")
@@ -82,14 +109,74 @@ export function DayView({
         {list.length > 0 && (
           <p className={styles.daySummary}>
             {[
-              t("cours.count", { count: list.length }),
+              school.length > 0 && t("cours.count", { count: school.length }),
               canceled > 0 && t("cours.canceledCount", { count: canceled }),
+              events.length > 0 &&
+                t("cours.eventCount", { count: events.length }),
             ]
               .filter(Boolean)
               .join(", ")}
             {end &&
               ` · ${t("cours.endsAt", { time: formats.time.format(end) })}`}
           </p>
+        )}
+        {top.length > 0 && (
+          <ol className={styles.dayList}>
+            {top.map(event => {
+              const isMultiDay = !event.allDay && multiDay.has(event.id);
+              return (
+                <li key={event.id} className={styles.dayItem}>
+                  <span className={styles.dayTime}>
+                    {event.allDay ? (
+                      <strong>{t("cours.allDay")}</strong>
+                    ) : (
+                      <>
+                        <strong>{formats.time.format(event.from)}</strong>
+                        <span>{endLabel(event)}</span>
+                      </>
+                    )}
+                  </span>
+                  <CourseCard
+                    course={event}
+                    variant="full"
+                    selected={selected === event.id}
+                    onOpen={onOpen}
+                    badge={
+                      isMultiDay ? (
+                        <>
+                          {endsAtMidnight(event.from, event.to) && (
+                            <span
+                              className={styles.status}
+                              title={t("cours.continuesNextDay")}
+                            >
+                              →
+                            </span>
+                          )}
+                          {startsAtMidnight(event.from) && (
+                            <span
+                              className={styles.status}
+                              title={t("cours.continuedFromPreviousDay")}
+                            >
+                              ↩
+                            </span>
+                          )}
+                        </>
+                      ) : undefined
+                    }
+                  >
+                    {isMultiDay && (
+                      <span className={styles.courseExtra}>
+                        {t("cours.time", {
+                          from: formats.time.format(event.from),
+                          to: endLabel(event),
+                        })}
+                      </span>
+                    )}
+                  </CourseCard>
+                </li>
+              );
+            })}
+          </ol>
         )}
         {waiting ? (
           <Spinner size="large" label={t("app.loading")} fill />
@@ -101,7 +188,7 @@ export function DayView({
               text={t("cours.emptyDay.text")}
             />
           </Card>
-        ) : (
+        ) : gridTimed.length > 0 ? (
           <ol className={styles.dayList}>
             {entries.map(entry => {
               if (entry.kind === "break") {
@@ -171,7 +258,7 @@ export function DayView({
               );
             })}
           </ol>
-        )}
+        ) : null}
       </section>
       <aside className={styles.daySide}>
         <MiniCalendar
