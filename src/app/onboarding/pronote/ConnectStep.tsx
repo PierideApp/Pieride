@@ -16,6 +16,7 @@ import { accountManager } from "@/services";
 import type { SyncedCapability } from "@/services/account-manager";
 import {
   closeEntLogin,
+  findInstance,
   isSameStudent,
   loadPhoto,
   loginDemo,
@@ -66,7 +67,7 @@ export function ConnectStep({
   onBack,
   onDone,
 }: {
-  school: { url: string; name: string };
+  school: { url: string; name: string; ent?: string };
   relink?: Relink;
   onBack: () => void;
   onDone?: () => void;
@@ -91,6 +92,31 @@ export function ConnectStep({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
+  const knownEnt = school.ent ? Boolean(school.ent) : undefined;
+  const [entLookup, setEntLookup] = useState<{
+    url: string;
+    hasEnt: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (knownEnt !== undefined || school.url === DEMO_URL) {
+      return;
+    }
+    let cancelled = false;
+    findInstance(school.url)
+      .then(info => {
+        if (!cancelled) {
+          setEntLookup({ url: school.url, hasEnt: Boolean(info.ent) });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [knownEnt, school.url]);
+
+  const hasEnt =
+    knownEnt ?? (entLookup?.url === school.url ? entLookup.hasEnt : false);
 
   // Quitter l'étape (Retour, fenêtre des Paramètres fermée) ferme aussi la page de connexion.
   useEffect(() => () => void closeEntLogin(), []);
@@ -425,18 +451,20 @@ export function ConnectStep({
         {message}
 
         <footer className={styles.footer}>
-          <Button
-            variant="ghost"
-            size="large"
-            className={styles.footerStart}
-            disabled={phase.id === "waiting"}
-            onClick={() => {
-              setError(null);
-              setPhase({ id: "credentials" });
-            }}
-          >
-            {t("onboarding.pronote.withoutEnt")}
-          </Button>
+          {hasEnt && (
+            <Button
+              variant="ghost"
+              size="large"
+              className={styles.footerStart}
+              disabled={phase.id === "waiting"}
+              onClick={() => {
+                setError(null);
+                setPhase({ id: "credentials" });
+              }}
+            >
+              {t("onboarding.pronote.withoutEnt")}
+            </Button>
+          )}
           <Button
             variant="primary"
             size="large"
