@@ -9,7 +9,9 @@
 }
 
 .search {
+  flex: 1;
   width: 260px;
+  min-width: 140px;
 }
 
 // Grille centrée : en flex (rangée), l'état vide ne prenait que sa largeur, collé à gauche.
