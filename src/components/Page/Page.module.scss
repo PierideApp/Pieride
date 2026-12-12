@@ -1,10 +1,32 @@
 // Maquettes : `toolbar_title`, puis le contenu à 32 px des bords du panneau.
 .toolbar {
+  --corner: 110px;
+
+  display: flow-root;
+  padding: 21px var(--space-6) 6px;
+
+  &::before {
+    content: "";
+    float: right;
+    width: var(--corner);
+    height: 46px;
+  }
+}
+
+.lead,
+.actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 34px;
-  padding: 22px var(--space-6) var(--space-4);
+  min-height: 36px;
+  margin-bottom: 10px;
+}
+
+.lead {
+  float: left;
+  gap: 10px var(--space-3);
+  max-width: calc(100% - var(--corner) - var(--space-3));
+  margin-right: var(--space-3);
 }
 
 .title {
@@ -16,21 +38,20 @@
 }
 
 .actions {
-  display: flex;
-  align-items: center;
+  float: right;
+  justify-content: flex-end;
   gap: 10px;
-  margin-left: auto;
 }
 
-// Les boutons de la fenêtre (Windows, Linux) occupent le coin en haut à droite : les actions
-// s'arrêtent avant, sauf quand le panneau détail est ouvert à côté (les boutons sont sur lui).
-:global(:root:not([data-platform="mac"])) .actions {
-  margin-right: 110px;
+// Les boutons de la fenêtre (Windows, Linux) occupent le coin en haut à droite : la première
+// ligne s'arrête avant, sauf quand le panneau détail est ouvert à côté (les boutons sont sur lui).
+:global(:root[data-platform="mac"]) .toolbar {
+  --corner: 0px;
 }
 
 @media (min-width: 1280px) {
-  :global(:root:not([data-platform="mac"]) [data-detail-open]) .actions {
-    margin-right: 0;
+  :global([data-detail-open]) .toolbar {
+    --corner: 0px;
   }
 }
 
@@ -46,6 +67,7 @@
 }
 
 .flat {
+  container-type: inline-size;
   display: flex;
   flex: 1;
   flex-direction: column;

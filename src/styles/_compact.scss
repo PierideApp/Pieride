@@ -1,0 +1,5 @@
+@mixin compact {
+  @container (max-width: 900px) {
+    @content;
+  }
+}
