@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   hourRange,
+  inBanner,
   minutesOfEnd,
-  multiDaySegmentIds,
   placeDay,
   withBreaks,
 } from "./timetable";
@@ -20,100 +20,29 @@ describe("minutesOfEnd", () => {
   });
 });
 
-describe("multiDaySegmentIds", () => {
-  // L'id d'une ligne découpée par jour est `<uid>@<début ISO>` : deux lignes du
-  // même événement se reconnaissent à leur uid, et à la jonction à minuit.
-  const weekend = [
-    course(
-      "weekend@example@2026-12-12T13:00:00.000Z",
-      new Date(2026, 11, 12, 14),
-      new Date(2026, 11, 13, 0)
-    ),
-    course(
-      "weekend@example@2026-12-13T00:00:00.000Z",
-      new Date(2026, 11, 13, 0),
-      new Date(2026, 11, 13, 10)
-    ),
-  ];
+describe("inBanner", () => {
+  const event = (from: Date, to: Date) => ({
+    from,
+    to,
+    service: "ical" as const,
+  });
+  const midnight = new Date(2026, 9, 16);
 
-  it("repère les deux lignes d'un événement multi-jours", () => {
-    expect(multiDaySegmentIds(weekend)).toEqual(
-      new Set([
-        "weekend@example@2026-12-12T13:00:00.000Z",
-        "weekend@example@2026-12-13T00:00:00.000Z",
-      ])
+  it("sort de la grille chaque morceau d'un événement de plusieurs jours", () => {
+    const first = event(at(14), midnight);
+    const last = event(midnight, new Date(2026, 9, 16, 10));
+    const lesson = event(at(9), at(10));
+    expect([first, last, lesson].map(inBanner)).toEqual([true, true, false]);
+    expect(
+      hourRange([first, last, lesson].filter(item => !inBanner(item)))
+    ).toEqual({ first: 8, last: 17 });
+  });
+
+  it("prend une journée entière, jamais un cours", () => {
+    expect(inBanner({ ...event(midnight, midnight), allDay: true })).toBe(true);
+    expect(inBanner({ ...event(at(20), midnight), service: "pronote" })).toBe(
+      false
     );
-  });
-
-  it("repère les trois lignes d'un événement sur trois jours", () => {
-    const three = [
-      course(
-        "fete@example@a",
-        new Date(2026, 11, 12, 10),
-        new Date(2026, 11, 13, 0)
-      ),
-      course(
-        "fete@example@b",
-        new Date(2026, 11, 13, 0),
-        new Date(2026, 11, 14, 0)
-      ),
-      course(
-        "fete@example@c",
-        new Date(2026, 11, 14, 0),
-        new Date(2026, 11, 14, 12)
-      ),
-    ];
-    expect(multiDaySegmentIds(three)).toEqual(
-      new Set(["fete@example@a", "fete@example@b", "fete@example@c"])
-    );
-  });
-
-  it("ne repère pas un événement d'une seule journée qui finit à minuit", () => {
-    // Une seule ligne (samedi 20:00 → minuit) : pas de suite le lendemain,
-    // il reste dans la grille horaire.
-    expect(
-      multiDaySegmentIds([
-        course(
-          "soiree@example@a",
-          new Date(2026, 11, 12, 20),
-          new Date(2026, 11, 13, 0)
-        ),
-      ])
-    ).toEqual(new Set());
-  });
-
-  it("ne repère pas une récurrence, même avec le même uid deux jours", () => {
-    expect(
-      multiDaySegmentIds([
-        course(
-          "sport@example@a",
-          new Date(2026, 0, 12, 9),
-          new Date(2026, 0, 12, 10)
-        ),
-        course(
-          "sport@example@b",
-          new Date(2026, 0, 14, 9),
-          new Date(2026, 0, 14, 10)
-        ),
-      ])
-    ).toEqual(new Set());
-  });
-
-  it("ne repère pas une journée entière, déjà dans le bandeau par allDay", () => {
-    expect(
-      multiDaySegmentIds([
-        course(
-          "vacances@example@a",
-          new Date(2026, 0, 12, 0),
-          new Date(2026, 0, 12, 0)
-        ),
-        course(
-          "vacances@example@b",
-          new Date(2026, 0, 13, 0),
-          new Date(2026, 0, 13, 0)
-        ),
-      ])
-    ).toEqual(new Set());
   });
 });
 
@@ -132,8 +61,6 @@ describe("hourRange", () => {
   });
 
   it("couvre jusqu'à minuit un événement qui finit à minuit", () => {
-    // Segment du samedi d'un événement multi-jours (14 h → minuit) : il est
-    // dans la grille, donc la plage horaire s'élargit jusqu'à minuit.
     expect(
       hourRange([course("soiree", at(14), new Date(2026, 9, 16, 0))])
     ).toEqual({ first: 8, last: 24 });
