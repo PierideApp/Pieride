@@ -247,10 +247,8 @@ $status-colors: (
   padding: var(--space-3) var(--space-6) var(--space-3);
 }
 
-// Journées entières (calendriers iCal) : un bandeau entre les jours et la grille, une colonne
-// par jour, un bouton par événement avec la couleur de son calendrier. Les événements
-// multi-jours non all-day n'y vont pas : ils restent dans la grille, une barre verticale
-// par jour, à leurs heures.
+// Journées entières et événements de plusieurs jours (calendriers iCal) : un bandeau entre les
+// jours et la grille, une colonne par jour, un bouton par événement.
 .allDay {
   display: grid;
   grid-template-columns: repeat(var(--days, 7), minmax(0, 1fr));

@@ -12,12 +12,10 @@ import { useDateFormats } from "@/hooks/useFormats";
 import type { CourseView } from "@/hooks/useTimetable";
 import { subjectStyle } from "@/lib/subjects";
 import {
-  endsAtMidnight,
   hourRange,
+  inBanner,
   minutesOf,
-  multiDaySegmentIds,
   placeDay,
-  startsAtMidnight,
   withBreaks,
 } from "@/lib/timetable";
 import { sameDay } from "@/lib/week";
@@ -50,25 +48,12 @@ export function WeekView({
   const showNowLine = useSettingsStore(state => state.showNowLine);
   const showBreaks = useSettingsStore(state => state.showBreaks);
   const formats = useDateFormats();
-  // Les journées entières ne vont pas dans la grille : elles sont dans le bandeau au-dessus.
-  // Les événements qui s'étalent sur plusieurs jours, eux, restent dans la grille : leurs
-  // lignes découpées par jour sont des barres verticales, une par jour, à leurs heures
-  // (samedi 14:00 → minuit, dimanche 0:00 → 10:00). Conséquence acceptée : la plage horaire
-  // s'élargit jusqu'à minuit quand un tel événement est dans la semaine affichée.
-  const timed = courses.filter(
-    course => !course.allDay && days.some(day => sameDay(course.from, day))
+  const shown = courses.filter(course =>
+    days.some(day => sameDay(course.from, day))
   );
-  const allDay = courses.filter(
-    course => course.allDay && days.some(day => sameDay(course.from, day))
-  );
-  // Les segments d'un événement multi-jours, pour leurs pastilles « → Se poursuit le
-  // lendemain » / « ↩ Suite de la veille » sur la carte (voir plus bas).
-  const multiDay = multiDaySegmentIds(
-    timed.filter(course => course.service === "ical")
-  );
-  const grid = timed;
-  // Le bandeau au-dessus de la grille ne contient que les journées entières.
-  const hasBanner = allDay.length > 0;
+  const banner = shown.filter(inBanner);
+  const grid = shown.filter(course => !inBanner(course));
+  const hasBanner = banner.length > 0;
   const range = hourRange(grid);
   const hours = range.last - range.first;
   const top = (minutes: number) => minutes - range.first * 60;
@@ -102,7 +87,7 @@ export function WeekView({
           style={{ "--days": days.length } as CSSProperties}
         >
           {days.map((day, index) => {
-            const events = allDay.filter(event => sameDay(event.from, day));
+            const events = banner.filter(event => sameDay(event.from, day));
             return (
               <div
                 key={day.getTime()}
@@ -174,10 +159,6 @@ export function WeekView({
                     )
                 )}
               {placeDay(dayCourses).map(placed => {
-                // Segment d'un événement multi-jours : pastille « → » s'il se poursuit
-                // le lendemain (fin à minuit), « ↩ » si c'est la suite de la veille
-                // (début à minuit). Le titre complet est au survol (`title` sur la carte).
-                const isMultiDay = multiDay.has(placed.item.id);
                 return (
                   <li
                     key={placed.item.id}
@@ -194,31 +175,6 @@ export function WeekView({
                       variant="compact"
                       selected={selected === placed.item.id}
                       onOpen={onOpen}
-                      badge={
-                        isMultiDay ? (
-                          <>
-                            {endsAtMidnight(
-                              placed.item.from,
-                              placed.item.to
-                            ) && (
-                              <span
-                                className={styles.status}
-                                title={t("cours.continuesNextDay")}
-                              >
-                                →
-                              </span>
-                            )}
-                            {startsAtMidnight(placed.item.from) && (
-                              <span
-                                className={styles.status}
-                                title={t("cours.continuedFromPreviousDay")}
-                              >
-                                ↩
-                              </span>
-                            )}
-                          </>
-                        ) : undefined
-                      }
                     >
                       <span className={styles.visuallyHidden}>
                         {t("cours.time", {

@@ -16,7 +16,7 @@ import { useHomework } from "@/hooks/useHomework";
 import type { CourseView } from "@/hooks/useTimetable";
 import {
   endsAtMidnight,
-  multiDaySegmentIds,
+  inBanner,
   startsAtMidnight,
   withBreaks,
 } from "@/lib/timetable";
@@ -69,7 +69,6 @@ export function DayView({
   const homework = useHomework(accountId, next);
 
   const list = courses.filter(course => sameDay(course.from, day));
-  const allDay = list.filter(course => course.allDay);
   const timed = list.filter(course => !course.allDay);
   // Un événement iCal n'est pas un cours : il ne compte pas dans « N cours » ni dans « fin à ».
   const school = timed.filter(course => course.service !== "ical");
@@ -77,14 +76,8 @@ export function DayView({
   const held = school.filter(course => course.status !== "canceled");
   const canceled = school.length - held.length;
   const end = held[held.length - 1]?.to;
-  // Comme dans la vue semaine, un événement qui s'étale sur plusieurs jours ne va
-  // pas dans la liste des horaires : il s'affiche en haut, avec ses heures, une
-  // ligne par jour. Seuls les événements d'une seule journée restent dans la liste.
-  const multiDay = multiDaySegmentIds(
-    timed.filter(course => course.service === "ical")
-  );
-  const top = [...allDay, ...timed.filter(course => multiDay.has(course.id))];
-  const gridTimed = timed.filter(course => !multiDay.has(course.id));
+  const top = list.filter(inBanner);
+  const gridTimed = list.filter(course => !inBanner(course));
   const entries = showBreaks
     ? withBreaks(gridTimed)
     : gridTimed.map(item => ({ kind: "course" as const, item }));
@@ -123,7 +116,7 @@ export function DayView({
         {top.length > 0 && (
           <ol className={styles.dayList}>
             {top.map(event => {
-              const isMultiDay = !event.allDay && multiDay.has(event.id);
+              const isMultiDay = !event.allDay;
               return (
                 <li key={event.id} className={styles.dayItem}>
                   <span className={styles.dayTime}>

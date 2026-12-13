@@ -2,6 +2,8 @@
 // chevauchent côte à côte, pauses entre deux cours. Les heures sont locales, en minutes
 // depuis minuit.
 
+import type { ServiceKind } from "@/services/shared/models";
+
 interface Timed {
   from: Date;
   to: Date;
@@ -34,87 +36,18 @@ export function startsAtMidnight(date: Date): boolean {
   return minutesOf(date) === 0;
 }
 
-/**
- * Identifiant de l'événement d'origine d'une ligne découpée par jour : l'id est
- * `<uid>@<début ISO>`, le dernier `@` sépare l'uid de la date.
- */
-function eventUid(id: string): string {
-  const at = id.lastIndexOf("@");
-  return at === -1 ? id : id.slice(0, at);
-}
-
-/** Les lignes d'un même événement, triées par début, groupées par uid. */
-function groupByUid<T extends Timed & { id: string }>(
-  items: readonly T[]
-): Map<string, T[]> {
-  const byUid = new Map<string, T[]>();
-  for (const item of items) {
-    const group = byUid.get(eventUid(item.id)) ?? [];
-    group.push(item);
-    byUid.set(eventUid(item.id), group);
-  }
-  for (const group of byUid.values()) {
-    group.sort((a, b) => a.from.getTime() - b.from.getTime());
-  }
-  return byUid;
-}
-
-/**
- * Les lignes d'un événement qui s'étale sur plusieurs jours, groupées : des
- * lignes consécutives du même événement, chacune finissant à minuit pile quand
- * la suivante commence. Une récurrence (même uid, deux jours non contigus) n'en
- * fait pas partie, pas plus qu'un événement d'une seule journée qui finit à
- * minuit (une seule ligne, sans suite le lendemain) ni une journée entière
- * (déjà dans le bandeau par `allDay`).
- */
-function multiDaySegmentGroups<T extends Timed & { id: string }>(
-  items: readonly T[]
-): T[][] {
-  const groups: T[][] = [];
-  for (const group of groupByUid(items).values()) {
-    let current: T[] = [];
-    const flush = () => {
-      if (current.length > 1) {
-        groups.push(current);
-      }
-      current = [];
-    };
-    for (const item of group) {
-      const previous = current[current.length - 1];
-      if (
-        previous &&
-        previous.to.getTime() === item.from.getTime() &&
-        startsAtMidnight(item.from)
-      ) {
-        current.push(item);
-      } else {
-        flush();
-        current = [item];
-      }
-    }
-    flush();
-  }
-  return groups;
-}
-
-/**
- * Les lignes d'un événement qui s'étale sur plusieurs jours. En vue semaine,
- * elles restent dans la grille horaire : une barre verticale par jour, à ses
- * heures (samedi 14:00 → minuit, dimanche 0:00 → 10:00) — le bandeau en haut
- * est réservé aux journées entières. Les ids servent aux pastilles « → Se
- * poursuit le lendemain » / « ↩ Suite de la veille » de la vue semaine et à la
- * liste du haut de la vue jour.
- */
-export function multiDaySegmentIds<T extends Timed & { id: string }>(
-  items: readonly T[]
-): Set<string> {
-  const ids = new Set<string>();
-  for (const group of multiDaySegmentGroups(items)) {
-    for (const item of group) {
-      ids.add(item.id);
-    }
-  }
-  return ids;
+export function inBanner({
+  from,
+  to,
+  allDay,
+  service,
+}: Timed & { allDay?: boolean; service: ServiceKind }): boolean {
+  return (
+    allDay === true ||
+    (service === "ical" &&
+      to > from &&
+      (startsAtMidnight(from) || endsAtMidnight(from, to)))
+  );
 }
 
 /**
