@@ -89,6 +89,7 @@ export function ConnectStep({
   const [phase, setPhase] = useState<Phase>({ id: "ready" });
   /** Clé i18n du dernier échec. */
   const [error, setError] = useState<string | null>(null);
+  const [entFailed, setEntFailed] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
@@ -190,6 +191,7 @@ export function ConnectStep({
       if (!credentials) {
         setPhase({ id: "ready" });
         setError("onboarding.pronote.closed");
+        setEntFailed(true);
         return;
       }
       setPhase({ id: "syncing", done: 0 });
@@ -200,6 +202,7 @@ export function ConnectStep({
         await complete(result.login);
       }
     } catch (failure) {
+      setEntFailed(true);
       fail(failure);
     }
   };
@@ -460,7 +463,7 @@ export function ConnectStep({
         {message}
 
         <footer className={styles.footer}>
-          {hasEnt && (
+          {hasEnt && entFailed && (
             <Button
               variant="ghost"
               size="large"
