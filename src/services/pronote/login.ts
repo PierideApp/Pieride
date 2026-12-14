@@ -249,7 +249,8 @@ function loginOf(
  * ajouté deux fois ferait deux comptes dans Piéride. L'adresse se compare à part.
  */
 export const isSameStudent = (login: PronoteLogin) => (secret: string) =>
-  parseSecret(secret)?.username === login.secret.username;
+  parseSecret(secret)?.username.toLowerCase() ===
+  login.secret.username.toLowerCase();
 
 /** Connexion au compte de démonstration : identifiants publics, pas de fenêtre. */
 export async function loginDemo(): Promise<{
