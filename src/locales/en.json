@@ -1049,6 +1049,7 @@
       "open": "Open the sign-in page",
       "withoutEnt": "Continue without ENT",
       "credentialsText": "Use this only if you can't sign in with your ENT. Sign in directly with your PRONOTE credentials, without going through your ENT.",
+      "credentialsInfoText": "Your password is only used once to open the session. Piéride doesn't keep it.",
       "usernameLabel": "Username",
       "passwordLabel": "Password",
       "connect": "Sign in",

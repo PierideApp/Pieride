@@ -1049,6 +1049,7 @@
       "open": "Ouvrir la page de connexion",
       "withoutEnt": "Continuer sans ENT",
       "credentialsText": "À utiliser seulement si tu n'arrives pas à te connecter avec ton ENT. Connecte-toi directement avec tes identifiants PRONOTE, sans passer par l'ENT.",
+      "credentialsInfoText": "Ton mot de passe sert une seule fois, à ouvrir la session. Piéride ne le garde pas.",
       "usernameLabel": "Identifiant",
       "passwordLabel": "Mot de passe",
       "connect": "Se connecter",
