@@ -1056,7 +1056,7 @@
       "retry": "Try again",
       "waiting": "Sign in in the window that just opened.",
       "show": "Show the window",
-      "closed": "The window was closed before you finished signing in. Maybe try again without using your ENT.",
+      "closed": "The window was closed before you finished signing in. Try again without using your ENT.",
       "windowTitle": "Sign in to PRONOTE",
       "pinEyebrow": "Two-factor authentication",
       "pinTitle": "A quick check",

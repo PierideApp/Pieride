@@ -1056,7 +1056,7 @@
       "retry": "Réessayer",
       "waiting": "Connecte-toi dans la fenêtre qui vient de s'ouvrir.",
       "show": "Afficher la fenêtre",
-      "closed": "La fenêtre a été fermée avant la fin de la connexion. Réessaie peut-être sans ENT.",
+      "closed": "La fenêtre a été fermée avant la fin de la connexion. Réessaie sans ENT.",
       "windowTitle": "Connexion à PRONOTE",
       "pinEyebrow": "Double authentification",
       "pinTitle": "Une petite vérification",
