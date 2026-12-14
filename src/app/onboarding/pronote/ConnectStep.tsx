@@ -124,6 +124,7 @@ export function ConnectStep({
   const fail = (failure: unknown, nextPhase: Phase = { id: "ready" }) => {
     setPhase(nextPhase);
     setError(errorKey(failure));
+    setPassword("");
   };
 
   /** Crée le compte (ou remplace le secret du service refusé), puis la première synchro. */
@@ -308,6 +309,7 @@ export function ConnectStep({
           onClick={() => {
             setError(null);
             setPhase({ id: "ready" });
+            setPassword("");
           }}
         />
         <form
