@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ServiceUnavailable } from "@/services/shared/errors";
 
-import { devRequest } from "./devlog";
-import { fetcher, pronoteFetcher, redactUrl } from "./http";
+import { devOrigin, devRequest } from "./devlog";
+import { allowInstance, fetcher, pronoteFetcher, redactUrl } from "./http";
 import { getLog } from "./log";
 
 // http.ts remplace globalThis.fetch dès son import : l'environnement doit exister avant.
@@ -17,7 +17,7 @@ const nativeFetch = vi.hoisted(() => {
 });
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/plugin-http", () => ({ fetch: vi.fn() }));
-vi.mock("./devlog", () => ({ devRequest: vi.fn() }));
+vi.mock("./devlog", () => ({ devOrigin: vi.fn(), devRequest: vi.fn() }));
 const plugin = vi.mocked(pluginFetch);
 const command = vi.mocked(invoke);
 
@@ -81,6 +81,25 @@ describe("fetch global", () => {
     expect(error).toBeInstanceOf(ServiceUnavailable);
     expect(String(error)).toContain("https://pirate.example");
     expect(String(error)).not.toContain("abc123");
+  });
+
+  it("passe l'envoyé et le reçu au journal de dev, sans consommer la réponse", async () => {
+    const received: unknown[] = [];
+    vi.mocked(devRequest).mockReset();
+    vi.mocked(devRequest).mockImplementation(async ({ body, response }) => {
+      received.push(body, await response?.text());
+    });
+    const body = new URLSearchParams({ data: "{}" });
+    const response = await fetch("https://exemple.fr/", {
+      method: "POST",
+      body,
+    });
+    await expect(response.text()).resolves.toBe("plugin");
+    await fetch(
+      new Request("https://exemple.fr/", { method: "POST", body: "corps" })
+    );
+    expect(received).toEqual([body, "plugin", "corps", "plugin"]);
+    vi.mocked(devRequest).mockReset();
   });
 
   it("rejette une URL invalide au lieu de lever l'erreur", async () => {
@@ -151,11 +170,17 @@ describe("fetcher", () => {
         expect.objectContaining({
           url,
           method: "POST",
-          content: "{}",
-          status: 200,
+          body: "{}",
+          response: expect.objectContaining({ status: 200 }),
         }),
       ],
-      [expect.objectContaining({ url, method: "GET", status: undefined })],
+      [
+        expect.objectContaining({
+          url,
+          method: "GET",
+          failure: "Requête impossible : Request cancelled",
+        }),
+      ],
     ]);
   });
 
@@ -220,6 +245,21 @@ describe("pronoteFetcher", () => {
       status: undefined,
       failure: "timeout",
     });
+  });
+});
+
+describe("allowInstance", () => {
+  it("rattache l'adresse à son service, seulement si Rust l'accepte", async () => {
+    await allowInstance("https://notes.exemple.fr/", "pronote");
+    expect(devOrigin).toHaveBeenCalledExactlyOnceWith(
+      "https://notes.exemple.fr/",
+      "pronote"
+    );
+    command.mockRejectedValue("https_required");
+    await expect(
+      allowInstance("http://notes.exemple.fr/", "pronote")
+    ).rejects.toBe("https_required");
+    expect(devOrigin).toHaveBeenCalledOnce();
   });
 });
 

@@ -162,7 +162,7 @@ export interface InstanceInfo {
 export async function findInstance(input: string): Promise<InstanceInfo> {
   const text = input.trim();
   const url = cleanURL(/^[a-z]+:\/\//i.test(text) ? text : `https://${text}`);
-  await allowInstance(url);
+  await allowInstance(url, "pronote");
   try {
     const found = await instance(url, pronoteFetcher);
     return {
@@ -256,7 +256,7 @@ export async function loginDemo(): Promise<{
   kind: "done";
   login: PronoteLogin;
 }> {
-  await allowInstance(DEMO_URL);
+  await allowInstance(DEMO_URL, "pronote");
   const session = createHandle();
 
   const refresh = await loginCredentials(session, {
@@ -285,7 +285,7 @@ export async function loginWithEnt(
   | { kind: "done"; login: PronoteLogin }
   | { kind: "pin"; finish: (pin: string) => Promise<PronoteLogin> }
 > {
-  await allowInstance(url);
+  await allowInstance(url, "pronote");
   const session = createHandle();
   let challenge: SecurityError;
   try {

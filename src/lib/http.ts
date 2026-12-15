@@ -6,8 +6,9 @@ import { invoke } from "@tauri-apps/api/core";
 import { fetch as pluginFetch } from "@tauri-apps/plugin-http";
 
 import { ServiceUnavailable } from "@/services/shared/errors";
+import type { ServiceKind } from "@/services/shared/models";
 
-import { devRequest } from "./devlog";
+import { devOrigin, devRequest } from "./devlog";
 import { logRequest } from "./log";
 
 /** Origine seule : le chemin et la query string peuvent porter un identifiant ou un jeton. */
@@ -80,6 +81,42 @@ async function externalFetch(
 const withoutUrls = (error: unknown) =>
   String(error).replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, redactUrl);
 
+async function devFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): Promise<Response> {
+  const copy = input instanceof Request ? input.clone() : undefined;
+  const request = {
+    url: new URL(input instanceof Request ? input.url : input, location.href),
+    method: init?.method ?? copy?.method ?? "GET",
+    headers: init?.headers ?? copy?.headers,
+    body: init?.body ?? (await copy?.text()),
+  };
+  const started = performance.now();
+  try {
+    const response = await externalFetch(input, init);
+    await devRequest({
+      ...request,
+      response: {
+        status: response.status,
+        headers: response.headers,
+        text: () => response.clone().text(),
+      },
+      duration: performance.now() - started,
+    });
+    return response;
+  } catch (error) {
+    await devRequest({
+      ...request,
+      failure: error instanceof Error ? error.message : withoutUrls(error),
+      duration: performance.now() - started,
+    });
+    throw error;
+  }
+}
+
+const tracedFetch = import.meta.env.DEV ? devFetch : externalFetch;
+
 // Pour les bibliothèques qui appellent fetch() directement (blocksdirecte, skolengojs…).
 const nativeFetch = globalThis.fetch.bind(globalThis);
 // `async` : une URL invalide rejette la promesse au lieu de lever l'erreur, comme le fetch natif.
@@ -89,7 +126,7 @@ globalThis.fetch = async (input, init) => {
     location.href
   );
   return isExternal(url)
-    ? await externalFetch(input, init)
+    ? await tracedFetch(input, init)
     : await nativeFetch(input, init);
 };
 
@@ -114,21 +151,18 @@ export const fetcher: Fetcher = async ({
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT);
   const { signal } = controller;
-  const started = performance.now();
-  let status: number | undefined;
   try {
-    const response = await externalFetch(url, {
+    const response = await tracedFetch(url, {
       method,
       headers,
       body: method === "GET" ? undefined : content,
       redirect,
       signal,
     });
-    status = response.status;
     // Le journal (Paramètres > Développeur) n'a que le domaine, l'état et la durée
     // (`externalFetch`) : corps et en-têtes portent jetons, cookies et identifiants.
     return {
-      status,
+      status: response.status,
       content: await response.text(),
       headers: response.headers,
     };
@@ -142,19 +176,8 @@ export const fetcher: Fetcher = async ({
     );
   } finally {
     clearTimeout(timer);
-    devFetch({ url, method, content, status }, started);
   }
 };
-
-/** Seulement sous `pnpm tauri dev` (lib/devlog.ts), avant que pawnote lise la réponse. */
-function devFetch(
-  request: { url: URL; method: string; content?: string; status?: number },
-  started: number
-) {
-  if (import.meta.env.DEV) {
-    devRequest({ ...request, duration: performance.now() - started });
-  }
-}
 
 // PRONOTE ne répond à la connexion mobile qu'avec le User-Agent de son application.
 const PRONOTE_USER_AGENT =
@@ -183,19 +206,18 @@ export const pronoteFetcher: Fetcher = async ({
   const finalHeaders = new Headers(headers);
   finalHeaders.set("User-Agent", PRONOTE_USER_AGENT);
   const started = performance.now();
-  let status: number | undefined;
+  let response: InstanceResponse | undefined;
   let failure: string | undefined;
   try {
-    const response = await invoke<InstanceResponse>("instance_fetch", {
+    response = await invoke<InstanceResponse>("instance_fetch", {
       url: url.href,
       method,
       headers: [...finalHeaders],
       body: method === "GET" ? null : (content ?? null),
       follow: redirect !== "manual",
     });
-    status = response.status;
     return {
-      status,
+      status: response.status,
       content: response.content,
       headers: new Headers(response.headers),
     };
@@ -204,14 +226,30 @@ export const pronoteFetcher: Fetcher = async ({
     failure = withoutUrls(error);
     throw new ServiceUnavailable(`Requête impossible : ${failure}`);
   } finally {
+    const duration = performance.now() - started;
     logRequest({
       method,
       host: url.host,
-      status,
+      status: response?.status,
       failure,
-      duration: performance.now() - started,
+      duration,
     });
-    devFetch({ url, method, content, status }, started);
+    if (import.meta.env.DEV) {
+      const received = response;
+      await devRequest({
+        url,
+        method,
+        headers: finalHeaders,
+        body: content,
+        response: received && {
+          status: received.status,
+          headers: new Headers(received.headers),
+          text: async () => received.content,
+        },
+        failure,
+        duration,
+      });
+    }
   }
 };
 
@@ -221,5 +259,12 @@ export const pronoteFetcher: Fetcher = async ({
  * `https_required`, `credentials_in_url`, `ip_address`, `invalid_domain`, `local_domain`,
  * `instance_lock` ou `instance_capability`.
  */
-export const allowInstance = (url: string) =>
-  invoke<void>("allow_instance", { url });
+export async function allowInstance(
+  url: string,
+  kind: ServiceKind
+): Promise<void> {
+  await invoke<void>("allow_instance", { url });
+  if (import.meta.env.DEV) {
+    devOrigin(url, kind);
+  }
+}
