@@ -1,7 +1,8 @@
-// Panneau détail à droite (UX §2 et §3) : une page l'ouvre au clic sur un élément
-// (un cours, une note…) au lieu d'une fenêtre qui cacherait la liste.
+// Détail (UX §2 et §3) : une page l'ouvre au clic sur un élément (un cours, une note…).
 import type { ReactNode } from "react";
 import { create } from "zustand";
+
+import { useSettingsStore } from "@/stores/settings";
 
 export interface DetailContent {
   title: string;
@@ -22,3 +23,9 @@ export const useDetailStore = create<DetailState>()(set => ({
   open: content => set({ content }),
   close: () => set({ content: null }),
 }));
+
+export function usePanelOpen() {
+  const open = useDetailStore(state => state.content !== null);
+  const panel = useSettingsStore(state => state.detailMode === "panel");
+  return open && panel;
+}

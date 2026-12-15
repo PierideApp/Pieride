@@ -22,7 +22,11 @@ import { matches } from "@/lib/search";
 import { addDays, displayedToday, isoWeek, weekDays } from "@/lib/week";
 import type { ModulePageProps } from "@/modules/registry";
 import { useAccountStore } from "@/stores/accounts";
-import { type DetailContent, useDetailStore } from "@/stores/detail";
+import {
+  type DetailContent,
+  useDetailStore,
+  usePanelOpen,
+} from "@/stores/detail";
 import { useSettingsStore } from "@/stores/settings";
 
 import styles from "./taches.module.scss";
@@ -52,6 +56,7 @@ export function TachesPage({ module }: ModulePageProps) {
   const setPreference = useSettingsStore(state => state.setPreference);
   const openDetail = useDetailStore(state => state.open);
   const detailOpen = useDetailStore(state => state.content !== null);
+  const panelOpen = usePanelOpen();
   const formats = useDateFormats();
   const now = useNow();
   const [week, setWeek] = useState(() => displayedToday(now, weekend));
@@ -134,7 +139,7 @@ export function TachesPage({ module }: ModulePageProps) {
   );
   const actions = (
     <>
-      {!detailOpen && (
+      {!panelOpen && (
         <div className={styles.search}>
           <SearchField
             value={query}

@@ -39,6 +39,9 @@ export type Accent = (typeof ACCENTS)[number]["id"];
 export const TASKS_LAYOUTS = ["board", "list"] as const;
 export type TasksLayout = (typeof TASKS_LAYOUTS)[number];
 
+export const DETAIL_MODES = ["panel", "modal"] as const;
+export type DetailMode = (typeof DETAIL_MODES)[number];
+
 /** Échelles proposées pour afficher les notes. */
 export const GRADE_SCALES = [10, 20, 100] as const;
 
@@ -113,6 +116,7 @@ export interface Preferences {
   showCanteen: boolean;
   tasksLayout: TasksLayout;
   hideDoneTasks: boolean;
+  detailMode: DetailMode;
   /** Pièces jointes (actualités, cours, tâches) apparues depuis la dernière synchro. */
   autoDownload: boolean;
   /** Barre latérale en rail d'icônes sous 1280 px (UX §4). */
@@ -239,6 +243,7 @@ export const useSettingsStore = create<SettingsState>()(
       showCanteen: true,
       tasksLayout: "board",
       hideDoneTasks: false,
+      detailMode: "panel",
       autoDownload: false,
       sidebarAutoCollapse: true,
       sidebarBadges: true,
