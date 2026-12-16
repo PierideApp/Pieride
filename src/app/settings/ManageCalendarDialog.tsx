@@ -10,8 +10,8 @@ import { TextField } from "@/components/TextField/TextField";
 import type { AccountService } from "@/hooks/useAccounts";
 import { onOwnClose, useModalDialog } from "@/hooks/useModalDialog";
 import { report } from "@/lib/log";
-import { SUBJECT_COLORS } from "@/lib/subjects";
 import { accountManager } from "@/services";
+import { CALENDAR_COLORS } from "@/services/ical";
 import { useSyncStore } from "@/stores/sync";
 
 import styles from "./settings.module.scss";
@@ -31,8 +31,10 @@ export function ManageCalendarDialog({
   // d'usage), donc ces valeurs initiales sont relues à chaque ouverture : pas
   // d'effet qui réinitialise l'état, et pas de `setState` dans un effet.
   const [name, setName] = useState(service?.name ?? "");
+  // Les 8 couleurs des calendriers, les mêmes que dans la fenêtre d'ajout
+  // (revue de Zeikrom) : pas les 20 couleurs des matières.
   const [color, setColor] = useState<string>(
-    service?.color ?? SUBJECT_COLORS[12]
+    service?.color ?? CALENDAR_COLORS[0]
   );
   const [hidden, setHidden] = useState(service?.hidden ?? false);
   const [saving, setSaving] = useState(false);
@@ -108,7 +110,7 @@ export function ManageCalendarDialog({
           name="manage-calendar-color"
           labelledBy="manage-calendar-color"
           value={color}
-          options={SUBJECT_COLORS.map((option, index) => ({
+          options={CALENDAR_COLORS.map((option, index) => ({
             value: option,
             color: option,
             label: t("settings.subjects.colorNumber", { number: index + 1 }),

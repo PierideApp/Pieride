@@ -25,7 +25,11 @@ import { useNews } from "@/hooks/useNews";
 import { useNow } from "@/hooks/useNow";
 import { useTimetable } from "@/hooks/useTimetable";
 import { shiftDay, startOfDay } from "@/lib/week";
-import { dayCourses, todayRemaining } from "@/modules/accueil/upcoming";
+import {
+  countRemainingCourses,
+  dayCourses,
+  todayRemaining,
+} from "@/modules/accueil/upcoming";
 import { useToggleHomework } from "@/modules/taches/toggle";
 import { capabilitiesOf, type Capability } from "@/services/shared/plugin";
 import { useAccountStore } from "@/stores/accounts";
@@ -217,7 +221,10 @@ export function AccueilPage() {
   // n'arrive déjà plus ici, `loadCourses` ne le lit pas.
   const remaining =
     week.status === "ready" ? todayRemaining(week.data, today, now) : [];
-  const held = remaining.filter(course => course.status !== "canceled");
+  // Un événement iCal n'est pas un cours : il reste dans la liste, mais ne
+  // compte pas dans « cours restants » (issue #58, `docs/modules.md`, revue de
+  // Zeikrom).
+  const remainingCount = countRemainingCourses(remaining);
   const nextCourses =
     nextWeek.status === "ready" ? dayCourses(nextWeek.data, nextDay) : [];
   const tasks =
@@ -372,8 +379,8 @@ export function AccueilPage() {
           {capitalize(formats.longDate.format(now), formats.locale)}
           {shownCourses &&
             ` · ${
-              held.length > 0
-                ? t("accueil.coursesLeft", { count: held.length })
+              remainingCount > 0
+                ? t("accueil.coursesLeft", { count: remainingCount })
                 : t("accueil.noMoreCourses")
             }`}
         </p>

@@ -3,9 +3,10 @@
 // `pnpm add ical.js` avant `pnpm test`.
 import { describe, expect, it } from "vitest";
 
+import i18n from "@/lib/i18n";
 import { weekStart } from "@/lib/week";
 
-import { parseIcs } from "./parse";
+import { MAX_EXPANDED_OCCURRENCES_TOTAL, parseIcs } from "./parse";
 
 // Semaine du lundi 12 janvier 2026 (heure d'hiver, Europe/Paris : UTC+1).
 const MONDAY = new Date(2026, 0, 12);
@@ -489,6 +490,133 @@ describe("calendrier iCal", () => {
     );
     expect(courses).toEqual([]);
   });
+
+  it("nomme « événement » un événement sans titre, dans la langue de l'interface", async () => {
+    // Revue de Zeikrom : le titre de secours ne doit pas être écrit en dur.
+    const courses = await parseIcs(
+      wrap(
+        [
+          "BEGIN:VEVENT",
+          "UID:sanstitre@example",
+          "DTSTART:20260112T100000Z",
+          "DTEND:20260112T110000Z",
+          "END:VEVENT",
+        ].join("\r\n")
+      ),
+      MONDAY
+    );
+    expect(courses).toHaveLength(1);
+    expect(courses[0]?.subject).toBe(i18n.t("cours.untitledEvent"));
+  });
+
+  it("retrouve une séance de la semaine prochaine avancée à cette semaine", async () => {
+    // Revue de Zeikrom : une exception est un événement à part : sa date
+    // d'origine peut être hors de la semaine demandée.
+    const courses = await parseIcs(
+      wrap(
+        [
+          "BEGIN:VEVENT",
+          "UID:avancee@example",
+          "DTSTART:20260112T090000Z",
+          "DTEND:20260112T100000Z",
+          "RRULE:FREQ=WEEKLY;COUNT=2",
+          "SUMMARY:Séance avancée",
+          "END:VEVENT",
+          "BEGIN:VEVENT",
+          "UID:avancee@example",
+          "RECURRENCE-ID:20260119T090000Z",
+          "DTSTART:20260112T140000Z",
+          "DTEND:20260112T150000Z",
+          "SUMMARY:Séance avancée",
+          "END:VEVENT",
+        ].join("\r\n")
+      ),
+      MONDAY
+    );
+    // La séance du 19 janvier à 9 h a été avancée au 12 janvier à 14 h :
+    // elle apparaît cette semaine, à sa nouvelle heure, sans doublon.
+    expect(courses.map(course => course.from.toISOString())).toEqual([
+      "2026-01-12T09:00:00.000Z",
+      "2026-01-12T14:00:00.000Z",
+    ]);
+  });
+
+  it("retrouve une séance reportée de trois semaines, et ne la garde pas dans sa semaine d'origine", async () => {
+    const ics = wrap(
+      [
+        "BEGIN:VEVENT",
+        "UID:reportee@example",
+        "DTSTART:20260112T090000Z",
+        "DTEND:20260112T100000Z",
+        "RRULE:FREQ=WEEKLY;COUNT=2",
+        "SUMMARY:Séance reportée",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:reportee@example",
+        "RECURRENCE-ID:20260112T090000Z",
+        "DTSTART:20260202T090000Z",
+        "DTEND:20260202T100000Z",
+        "SUMMARY:Séance reportée",
+        "END:VEVENT",
+      ].join("\r\n")
+    );
+    // Semaine du 12 janvier : la séance a été reportée, elle n'y est plus.
+    expect(await parseIcs(ics, MONDAY)).toEqual([]);
+    // Semaine du 2 février : elle y est, à sa nouvelle date.
+    const moved = await parseIcs(ics, new Date(2026, 1, 2));
+    expect(moved).toHaveLength(1);
+    expect(moved[0]?.from).toEqual(new Date("2026-02-02T09:00:00.000Z"));
+  });
+
+  it("retrouve une invitation à une seule séance d'une série", async () => {
+    // L'invitation ne porte que sur une séance qui n'existe pas dans la série
+    // (RECURRENCE-ID hors de la répétition) : elle est traitée comme un
+    // événement à part, même sans séance d'origine dans la semaine.
+    const courses = await parseIcs(
+      wrap(
+        [
+          "BEGIN:VEVENT",
+          "UID:invitation@example",
+          "DTSTART:20260112T090000Z",
+          "DTEND:20260112T100000Z",
+          "RRULE:FREQ=WEEKLY;COUNT=2",
+          "SUMMARY:Série",
+          "END:VEVENT",
+          "BEGIN:VEVENT",
+          "UID:invitation@example",
+          "RECURRENCE-ID:20260202T090000Z",
+          "DTSTART:20260202T140000Z",
+          "DTEND:20260202T150000Z",
+          "SUMMARY:Séance invitée",
+          "END:VEVENT",
+        ].join("\r\n")
+      ),
+      new Date(2026, 1, 2)
+    );
+    expect(courses).toHaveLength(1);
+    expect(courses[0]?.subject).toBe("Séance invitée");
+    expect(courses[0]?.from).toEqual(new Date("2026-02-02T14:00:00.000Z"));
+  });
+
+  it("plafonne le scan pour tout le fichier, pas par événement", async () => {
+    // Revue de Zeikrom : le plafond était par événement : 20 répétitions à la
+    // seconde bloquaient l'app 53 s. Le plafond de scan est maintenant pour
+    // tout le fichier : sans lui, ce test dépasserait le délai de vitest
+    // (l'ancien code scannait 100 000 occurrences par événement).
+    const events = Array.from({ length: 20 }, (_, index) =>
+      [
+        "BEGIN:VEVENT",
+        `UID:seconde-${index}@example`,
+        "DTSTART:20200101T090000Z",
+        "DTEND:20200101T090100Z",
+        "RRULE:FREQ=SECONDLY",
+        "SUMMARY:Toutes les secondes",
+        "END:VEVENT",
+      ].join("\r\n")
+    );
+    const courses = await parseIcs(wrap(events.join("\r\n")), MONDAY);
+    expect(courses.length).toBeLessThanOrEqual(MAX_EXPANDED_OCCURRENCES_TOTAL);
+  }, 10_000);
 });
 
 describe("adresse du calendrier", () => {

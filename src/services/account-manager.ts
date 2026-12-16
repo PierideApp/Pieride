@@ -1,7 +1,7 @@
 // Point d'entrée unique des données scolaires. Il synchronise les services liés dans la
 // base locale ; les écrans lisent la base (hooks), jamais un service directement.
 // Inspiré de l'AccountManager de Papillon (services/shared/index.ts, GPLv3).
-import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, ne, or } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 
 import type { Db } from "@/database/client";
@@ -103,6 +103,16 @@ function errorKind(error: unknown): string {
     ? error.name
     : "Unknown";
 }
+
+/**
+ * Les services que la synchro prend en compte : un service masqué ne s'arrête
+ * que s'il s'agit d'un calendrier iCal (issue #58). Décocher PRONOTE dans le
+ * menu ne fait que cacher ses cours : sa synchro (notes, devoirs, actualités,
+ * renouvellement du jeton) continue (revue de Zeikrom). Les lectures, elles,
+ * cachent toujours les services masqués, quels qu'ils soient.
+ */
+const syncable = () =>
+  or(eq(services.hidden, false), ne(services.kind, "ical"));
 
 /** Ce qui retrouve le téléchargement d'une pièce jointe d'une synchro à l'autre. */
 const downloadKey = (attachment: Attachment) =>
@@ -434,9 +444,17 @@ export class AccountManager {
     if (patch.hidden === true) {
       // Masqué : on oublie la connexion en mémoire, comme `relinkService` :
       // la prochaine synchro, s'il est réaffiché, se reconnecte et repart
-      // de zéro, au lieu de réutiliser la connexion mise en cache.
-      this.plugins.delete(serviceId);
-      this.auth.delete(serviceId);
+      // de zéro, au lieu de réutiliser la connexion mise en cache. Seulement
+      // pour un calendrier iCal : un service scolaire masqué continue de se
+      // synchroniser (revue de Zeikrom), sa connexion doit rester.
+      const [service] = await this.db
+        .select({ kind: services.kind })
+        .from(services)
+        .where(eq(services.id, serviceId));
+      if (service?.kind === "ical") {
+        this.plugins.delete(serviceId);
+        this.auth.delete(serviceId);
+      }
     }
   }
 
@@ -477,7 +495,7 @@ export class AccountManager {
         and(
           eq(services.accountId, accountId),
           eq(services.needsLogin, false),
-          eq(services.hidden, false)
+          syncable()
         )
       );
     const idle = linked.filter(service => {
@@ -538,8 +556,9 @@ export class AccountManager {
           eq(services.accountId, accountId),
           eq(services.needsLogin, false),
           // Un calendrier iCal masqué ne se synchronise plus (issue #58) ; ses données
-          // restent en base, masquées par les lectures.
-          eq(services.hidden, false)
+          // restent en base, masquées par les lectures. Un service scolaire masqué,
+          // lui, continue de se synchroniser : seuls ses cours sont cachés.
+          syncable()
         )
       );
     // `abs` : une horloge reculée ne bloque pas la synchro jusqu'à ce qu'elle rattrape.
@@ -552,6 +571,47 @@ export class AccountManager {
         this.refreshService(service, capability, now, !lastSync)
       )
     );
+  }
+
+  /**
+   * Synchronise un seul service, jamais les autres : l'ajout d'un calendrier ne
+   * relance pas PRONOTE (issue #58, revue de Zeikrom) : même si l'ajout finit
+   * par échouer, les autres services ne sont pas touchés. Renvoie le type
+   * d'erreur de la synchro, `null` si elle a réussi. Un composant ne lit jamais
+   * la base : c'est cette méthode qui rend le résultat.
+   */
+  async refreshOnly(
+    serviceId: string,
+    capability: SyncedCapability,
+    now = new Date()
+  ): Promise<string | null> {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(eq(services.id, serviceId));
+    if (!service) {
+      return "Unknown";
+    }
+    const [state] = await this.db
+      .select({ lastSync: syncState.lastSync })
+      .from(syncState)
+      .where(
+        and(
+          eq(syncState.serviceId, serviceId),
+          eq(syncState.capability, capability)
+        )
+      );
+    await this.refreshService(service, capability, now, !state?.lastSync);
+    const [after] = await this.db
+      .select({ lastError: syncState.lastError })
+      .from(syncState)
+      .where(
+        and(
+          eq(syncState.serviceId, serviceId),
+          eq(syncState.capability, capability)
+        )
+      );
+    return after?.lastError ?? null;
   }
 
   /**
@@ -579,7 +639,7 @@ export class AccountManager {
         and(
           eq(services.accountId, accountId),
           eq(services.needsLogin, false),
-          eq(services.hidden, false)
+          syncable()
         )
       );
     const changed = await Promise.all(

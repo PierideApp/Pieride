@@ -6,7 +6,7 @@
 // chemin différent selon la source, juste une aide différente.
 import { calendarOrigin, normalizeCalendarUrl } from "./parse";
 
-/** Les 8 couleurs de la maquette, dans l'ordre : violet, bleu foncé, bleu clair, vert, jaune, orange, rouge, rose. */
+/** Les 8 couleurs proposées pour un calendrier, dans l'ordre : violet, bleu foncé, bleu clair, vert, jaune, orange, rouge, rose. */
 export const CALENDAR_COLORS = [
   "#7600ca",
   "#3a56d0",
@@ -84,6 +84,7 @@ export function calendarErrorField(messageKey: string): CalendarErrorField {
     case "ical.invalidUrl":
     case "ical.httpNotAllowed":
     case "ical.alreadyAdded":
+    case "ical.alreadyAddedOtherAccount":
     case "ical.unreachable":
     case "ical.checkFailed":
       return "url";

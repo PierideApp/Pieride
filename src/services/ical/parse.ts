@@ -4,6 +4,7 @@
 // dynamique, jamais dans le paquet initial.
 import type ICAL from "ical.js";
 
+import i18n from "@/lib/i18n";
 import { addDays, startOfDay, weekStart } from "@/lib/week";
 
 import type { Course } from "../shared/models";
@@ -16,6 +17,13 @@ type IcalComponent = ICAL.Component;
 export const MAX_EXPANDED_OCCURRENCES = 366;
 
 /**
+ * Nombre maximal d'occurrences dépliées dans la semaine demandée, pour tout le
+ * fichier : le plafond par événement ne suffit pas, un fichier avec beaucoup
+ * d'événements récurrents rendrait sinon des dizaines de milliers de cours.
+ */
+export const MAX_EXPANDED_OCCURRENCES_TOTAL = 5_000;
+
+/**
  * Marge avant la semaine : un événement qui la chevauche (il commence la veille)
  * doit être vu, sans pour autant scanner des années de récurrences.
  */
@@ -26,6 +34,20 @@ const DAYS_BEFORE_WEEK = 7;
  * on ne scanne jamais plus de 100 000 occurrences, même avant la semaine.
  */
 const MAX_SCANNED_OCCURRENCES = 100_000;
+
+/**
+ * Le même garde-fou, pour tout le fichier : un plafond par événement ne suffit
+ * pas : 20 répétitions à la seconde bloquaient l'app 53 s (revue de Zeikrom),
+ * 20 fois 100 000 occurrences scannées. Le scan s'arrête quand le fichier a
+ * coûté 100 000 occurrences, quel que soit l'événement.
+ */
+const MAX_SCANNED_OCCURRENCES_TOTAL = 100_000;
+
+/** Ce que le fichier a déjà coûté : scan et dépliage sont plafonnés pour tout le fichier. */
+interface ParseBudget {
+  scanned: number;
+  expanded: number;
+}
 
 /** `webcal://` devient `https://` ; toute autre adresse non HTTPS est refusée. */
 export function normalizeCalendarUrl(raw: string): string {
@@ -73,15 +95,20 @@ const exceptionKey = (uid: string, at: IcalTime) =>
  * L'occurrence réelle d'une séance : sa version déplacée (`RECURRENCE-ID`) si
  * elle existe, sinon ce que `getOccurrenceDetails` rend (elle-même pour un
  * événement sans récurrence). Une seule recherche dans les exceptions, au lieu
- * d'une par branche (récurrent / non récurrent).
+ * d'une par branche (récurrent / non récurrent). Une exception rendue est
+ * notée dans `consumed` : les autres sont des événements à part (voir
+ * `parseIcs`).
  */
 function resolveOccurrence(
   event: IcalEvent,
   next: IcalTime,
-  exceptions: ReadonlyMap<string, IcalEvent>
+  exceptions: ReadonlyMap<string, IcalEvent>,
+  consumed: Set<string>
 ): { start: IcalTime; end: IcalTime; item: IcalEvent } {
-  const moved = exceptions.get(exceptionKey(event.uid, next));
+  const key = exceptionKey(event.uid, next);
+  const moved = exceptions.get(key);
   if (moved) {
+    consumed.add(key);
     return {
       start: moved.startDate,
       end: moved.endDate ?? moved.startDate,
@@ -163,14 +190,17 @@ type Occurrence = {
  * comptait depuis le DTSTART, donc une répétition quotidienne commencée il y a
  * plus d'un an disparaissait de la semaine (366 jours scannés avant de
  * l'atteindre). Chaque occurrence n'est convertie en `Date` qu'une fois
- * (`nextDate`).
+ * (`nextDate`). Le scan est aussi plafonné pour tout le fichier (`budget`) :
+ * un fichier piégé ne bloque plus l'app, quel que soit le nombre d'événements.
  */
 function expandRecurrences(
   event: IcalEvent,
   exceptions: ReadonlyMap<string, IcalEvent>,
+  consumed: Set<string>,
   windowStart: Date,
   weekEnd: Date,
-  excluded: ReadonlySet<number>
+  excluded: ReadonlySet<number>,
+  budget: ParseBudget
 ): Occurrence[] {
   const iterator = event.iterator();
   const occurrences: Occurrence[] = [];
@@ -187,7 +217,11 @@ function expandRecurrences(
     }
     if (nextDate.getTime() < windowStart.getTime()) {
       skipped += 1;
-      if (skipped > MAX_SCANNED_OCCURRENCES) {
+      budget.scanned += 1;
+      if (
+        skipped > MAX_SCANNED_OCCURRENCES ||
+        budget.scanned > MAX_SCANNED_OCCURRENCES_TOTAL
+      ) {
         break;
       }
       continue;
@@ -199,7 +233,7 @@ function expandRecurrences(
     if (excluded.has(nextDate.getTime())) {
       continue;
     }
-    occurrences.push(resolveOccurrence(event, next, exceptions));
+    occurrences.push(resolveOccurrence(event, next, exceptions, consumed));
   }
   return occurrences;
 }
@@ -219,10 +253,15 @@ export async function parseIcs(text: string, week: Date): Promise<Course[]> {
     throw new Error("not_a_calendar");
   }
   // Les séances déplacées (`RECURRENCE-ID`), rangées par séance d'origine.
+  // ical.js ne les relie pas (`{ exceptions: [] }`) : sans ça, le constructeur
+  // `ICAL.Event` parcourt tous les événements du fichier pour chaque événement
+  // Avec 3 000 événements, la lecture passe de 1,9 s à 0,2 s. La carte
+  // ci-dessous est la seule source des déplacements, lue par
+  // `resolveOccurrence` et par le passage des exceptions à part, plus bas.
   const exceptions = new Map<string, IcalEvent>();
   const masters: IcalEvent[] = [];
   for (const component of root.getAllSubcomponents("vevent")) {
-    const event = new ICAL.Event(component);
+    const event = new ICAL.Event(component, { exceptions: [] });
     const recurrenceId = component.getFirstPropertyValue("recurrence-id");
     if (
       recurrenceId &&
@@ -234,8 +273,54 @@ export async function parseIcs(text: string, week: Date): Promise<Course[]> {
       masters.push(event);
     }
   }
+  // Les exceptions déjà rendues par une répétition (leur date d'origine est
+  // dans la semaine demandée). Les autres sont des événements à part.
+  const consumed = new Set<string>();
+  const budget: ParseBudget = { scanned: 0, expanded: 0 };
   const courses: Course[] = [];
+  let stopped = false;
+  /** Une occurrence dans la semaine demandée, découpée par jour si besoin. */
+  const addOccurrence = (
+    uid: string,
+    start: IcalTime,
+    end: IcalTime,
+    item: IcalEvent
+  ): void => {
+    const from = toDate(start);
+    const to = toDate(end);
+    if (to < monday || from >= weekEnd) {
+      return;
+    }
+    const status =
+      String(item.component.getFirstPropertyValue("status") ?? "") ===
+      "CANCELLED"
+        ? "canceled"
+        : undefined;
+    const rows = splitDays(
+      {
+        uid,
+        subject: item.summary?.trim() || i18n.t("cours.untitledEvent"),
+        room: item.location?.trim() || undefined,
+        description: item.description?.trim() || undefined,
+        status,
+      },
+      from,
+      to,
+      start.isDate
+    );
+    for (const row of rows) {
+      if (budget.expanded >= MAX_EXPANDED_OCCURRENCES_TOTAL) {
+        stopped = true;
+        return;
+      }
+      courses.push(row);
+      budget.expanded += 1;
+    }
+  };
   for (const event of masters) {
+    if (stopped) {
+      break;
+    }
     if (!event.uid || !event.startDate) {
       continue;
     }
@@ -258,36 +343,40 @@ export async function parseIcs(text: string, week: Date): Promise<Course[]> {
       ? expandRecurrences(
           event,
           exceptions,
+          consumed,
           addDays(monday, -DAYS_BEFORE_WEEK),
           weekEnd,
-          excluded
+          excluded,
+          budget
         )
-      : [resolveOccurrence(event, event.startDate, exceptions)];
+      : [resolveOccurrence(event, event.startDate, exceptions, consumed)];
     for (const { start, end, item } of occurrences) {
-      const from = toDate(start);
-      const to = toDate(end);
-      if (to < monday || from >= weekEnd) {
+      addOccurrence(event.uid, start, end, item);
+      if (stopped) {
+        break;
+      }
+    }
+  }
+  // Les exceptions que la répétition n'a pas rendues, traitées comme des
+  // événements à part : une séance de la semaine prochaine avancée à cette
+  // semaine, une séance reportée de plusieurs semaines, ou une invitation à
+  // une seule séance d'une série (dont la date d'origine n'est jamais rendue
+  // par l'itérateur). Leur date d'origine est sautée dans la répétition (voir
+  // `resolveOccurrence`), donc pas de doublon avec ce qui précède.
+  if (!stopped) {
+    for (const [key, exception] of exceptions) {
+      if (consumed.has(key) || !exception.uid || !exception.startDate) {
         continue;
       }
-      const status =
-        String(item.component.getFirstPropertyValue("status") ?? "") ===
-        "CANCELLED"
-          ? "canceled"
-          : undefined;
-      courses.push(
-        ...splitDays(
-          {
-            uid: event.uid,
-            subject: item.summary?.trim() || "Événement",
-            room: item.location?.trim() || undefined,
-            description: item.description?.trim() || undefined,
-            status,
-          },
-          from,
-          to,
-          start.isDate
-        )
+      addOccurrence(
+        exception.uid,
+        exception.startDate,
+        exception.endDate ?? exception.startDate,
+        exception
       );
+      if (stopped) {
+        break;
+      }
     }
   }
   return courses;

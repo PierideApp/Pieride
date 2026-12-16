@@ -18,7 +18,6 @@ import {
   Link,
   Plus,
 } from "@getpapillon/papicons";
-import { and, eq } from "drizzle-orm";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,8 +25,6 @@ import { Button } from "@/components/Button/Button";
 import { ChoiceCard } from "@/components/ChoiceCard/ChoiceCard";
 import { ColorSwatches } from "@/components/ColorSwatches/ColorSwatches";
 import { TextField } from "@/components/TextField/TextField";
-import { db } from "@/database";
-import { syncState } from "@/database/schema";
 import { onOwnClose, useModalDialog } from "@/hooks/useModalDialog";
 import { allowInstance } from "@/lib/http";
 import { report } from "@/lib/log";
@@ -123,13 +120,19 @@ export function AddCalendarDialog({
       secret => isDuplicateCalendar([secret], fullUrl)
     );
     if (existing) {
-      setError("ical.alreadyAdded");
+      // Le même calendrier peut être lié à un autre compte : le message doit
+      // dire lequel (revue de Zeikrom).
+      setError(
+        existing === accountId
+          ? "ical.alreadyAdded"
+          : "ical.alreadyAddedOtherAccount"
+      );
       return;
     }
     setSaving(true);
     try {
       // L'origine doit être ouverte au réseau avant la première synchro.
-      await allowInstance(fullUrl);
+      await allowInstance(fullUrl, "ical");
     } catch {
       setError("ical.unreachable");
       setSaving(false);
@@ -156,16 +159,16 @@ export function AddCalendarDialog({
       return;
     }
     // Les événements apparaissent tout de suite : la synchro est forcée, et un lien qui ne
-    // répond pas ou qui n'est pas un calendrier n'est pas gardé.
-    await accountManager.refresh(accountId, "TIMETABLE", new Date(), 0);
-    const [state] = await db
-      .select({ lastError: syncState.lastError })
-      .from(syncState)
-      .where(
-        and(eq(syncState.serviceId, id), eq(syncState.capability, "TIMETABLE"))
-      );
+    // répond pas ou qui n'est pas un calendrier n'est pas gardé. Seul le nouveau
+    // calendrier est synchronisé, jamais les autres services du compte
+    // (revue de Zeikrom) : `refreshOnly` rend l'erreur, la pop-up ne lit pas la base.
+    const lastError = await accountManager.refreshOnly(
+      id,
+      "TIMETABLE",
+      new Date()
+    );
     setSaving(false);
-    if (state?.lastError) {
+    if (lastError) {
       await accountManager.unlinkService(id);
       setError("ical.checkFailed");
       return;

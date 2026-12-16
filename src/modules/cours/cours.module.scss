@@ -265,6 +265,9 @@ $status-colors: (
 }
 
 .allDayEvent {
+  @include subject-shown;
+  @include tint(0.18);
+
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -277,7 +280,7 @@ $status-colors: (
   font-weight: 600;
   text-align: left;
   color: var(--color-text);
-  background: color-mix(in srgb, var(--subject) 18%, transparent);
+  background: var(--color-bg);
   box-shadow: inset 3px 0 0 var(--subject);
   cursor: pointer;
 }
@@ -288,12 +291,6 @@ $status-colors: (
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.allDayBadge {
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 700;
 }
 
 .weekHead,
@@ -460,13 +457,16 @@ $status-colors: (
   }
 }
 
-// La salle et l'enseignant à partir de 64 px de haut (maquettes). On regarde la
-// hauteur réelle, pas la durée : quand le zoom de l'écran réduit la grille, une ligne
-// qui ne tient pas serait coupée en deux — c'est ce qui coupait « Rendez-vous chez… »
-// en bas d'une carte. Sous 64 px, la carte ne montre que son nom : ni salle, ni
-// enseignant, donc rien ne peut être coupé à moitié. `.slot` devant : plus fort que
-// `.courseMeta > span`.
+// La salle à partir de 44 px de haut, l'enseignant à partir de 64 (maquettes). On regarde la
+// hauteur réelle, pas la durée : quand le zoom de l'écran réduit la grille, une ligne qui ne
+// tient pas serait coupée en deux. `.slot` devant : plus fort que `.courseMeta > span`.
 @container (height < 64px) {
+  .slot .courseTeacher {
+    display: none;
+  }
+}
+
+@container (height < 44px) {
   .slot .courseMeta {
     display: none;
   }
@@ -907,4 +907,8 @@ $status-colors: (
   margin: var(--space-6) 0 0;
   font-size: 12px;
   color: var(--color-text-3);
+
+  :global([data-detail-modal]) & {
+    margin-top: var(--space-5);
+  }
 }
