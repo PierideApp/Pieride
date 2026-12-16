@@ -9,8 +9,6 @@ import {
   ArrowDown,
   ExternalLink,
   Folder,
-  Link,
-  Paper,
   Trash,
 } from "@getpapillon/papicons";
 import { type ReactNode, useState } from "react";

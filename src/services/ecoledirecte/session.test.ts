@@ -101,7 +101,10 @@ describe("EcoledirecteSession.getFileStream", () => {
     });
 
     expect(stream).not.toBeNull();
-    expect(allowInstance).toHaveBeenCalledWith("https://doc1.ecoledirecte.com");
+    expect(allowInstance).toHaveBeenCalledWith(
+      "https://doc1.ecoledirecte.com",
+      "ecoledirecte"
+    );
     const first = fetchMock.mock.calls[0]!;
     expect(new URL(String(first[0])).searchParams.get("fichierId")).toBe(
       "\\\\RNE\\W\\123\\Documents\\cours.pdf"
