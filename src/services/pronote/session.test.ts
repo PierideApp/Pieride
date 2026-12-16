@@ -201,7 +201,11 @@ describe("PronoteSession", () => {
       .mockResolvedValueOnce("notes");
     await expect(pronote.run(request)).resolves.toBe("notes");
     expect(login).toHaveBeenCalledTimes(2);
-    expect(devResult).toHaveBeenCalledWith("pronote", "notes");
+    expect(devResult).toHaveBeenCalledWith(
+      "pronote",
+      "résultat de pawnote",
+      "notes"
+    );
   });
 
   it("se reconnecte après une requête restée sans réponse", async () => {

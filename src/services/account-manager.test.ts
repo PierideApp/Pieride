@@ -17,6 +17,7 @@ import {
   subjects,
   syncState,
 } from "@/database/schema";
+import { devPlugin } from "@/lib/devlog";
 import {
   chooseDownloadsFolder,
   deleteFiles,
@@ -42,7 +43,11 @@ import {
   UnsupportedService,
 } from "./shared/errors";
 import type { Attachment, Course, News } from "./shared/models";
-import type { CapabilityMethods, ConnectService } from "./shared/plugin";
+import type {
+  CapabilityMethods,
+  ConnectService,
+  SchoolServicePlugin,
+} from "./shared/plugin";
 
 const MODULES = { cours: "Cours", taches: "Tâches", actualites: "Actualités" };
 
@@ -53,6 +58,9 @@ vi.mock("@/lib/keyring", () => ({
     async (id: string, value: string) => void secrets.set(id, value)
   ),
   deleteSecret: vi.fn(async (id: string) => void secrets.delete(id)),
+}));
+vi.mock("@/lib/devlog", () => ({
+  devPlugin: vi.fn((plugin: SchoolServicePlugin) => plugin),
 }));
 vi.mock("@/lib/http", () => ({ allowInstance: vi.fn(async () => undefined) }));
 vi.mock("@/lib/files", () => ({
@@ -163,7 +171,8 @@ describe("AccountManager", () => {
   it("lie un service : adresse ouverte, secret dans le trousseau, rien en base", async () => {
     const { db } = await setup();
     expect(allowInstance).toHaveBeenCalledWith(
-      "https://0000000a.index-education.net/pronote/"
+      "https://0000000a.index-education.net/pronote/",
+      "pronote"
     );
     expect(secrets.get("pronote-1")).toBe("jeton");
     expect(JSON.stringify(await db.select().from(services))).not.toContain(
@@ -1067,7 +1076,21 @@ describe("AccountManager", () => {
     const { manager } = await setup();
     vi.mocked(allowInstance).mockClear();
     await manager.start();
-    expect(allowInstance).toHaveBeenCalledOnce();
+    expect(allowInstance).toHaveBeenCalledExactlyOnceWith(
+      "https://0000000a.index-education.net/pronote/",
+      "pronote"
+    );
+  });
+
+  it("passe chaque service connecté par le devlog", async () => {
+    const { manager } = await setup();
+    const traced = vi.fn(async () => [course("tracé", at(26, 8))]);
+    vi.mocked(devPlugin).mockImplementationOnce(plugin => ({
+      ...plugin,
+      capabilities: { TIMETABLE: { getWeeklyTimetable: traced } },
+    }));
+    await manager.refresh("camille", "TIMETABLE", NOW);
+    expect(traced).toHaveBeenCalled();
   });
 
   it("attend l'adresse rouverte avant de se connecter (synchro du lancement)", async () => {

@@ -244,7 +244,7 @@ export class PronoteSession {
       const result = await request(handle);
       // Seulement sous `pnpm tauri dev` (lib/devlog.ts), juste après les requêtes dans la console.
       if (import.meta.env.DEV) {
-        devResult("pronote", result);
+        devResult("pronote", "résultat de pawnote", result);
       }
       return result;
     } catch (error) {

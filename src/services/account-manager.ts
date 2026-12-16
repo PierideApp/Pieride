@@ -20,6 +20,7 @@ import {
   subjects,
   syncState,
 } from "@/database/schema";
+import { devPlugin } from "@/lib/devlog";
 import {
   chooseDownloadsFolder,
   deleteFiles,
@@ -183,11 +184,13 @@ export class AccountManager {
    */
   async start(): Promise<void> {
     this.started = this.db
-      .select({ url: services.instanceUrl })
+      .select({ url: services.instanceUrl, kind: services.kind })
       .from(services)
       .then(rows =>
         Promise.allSettled(
-          rows.flatMap(({ url }) => (url ? [allowInstance(url)] : []))
+          rows.flatMap(({ url, kind }) =>
+            url ? [allowInstance(url, kind)] : []
+          )
         )
       );
     await this.started;
@@ -264,7 +267,7 @@ export class AccountManager {
       throw new AuthenticationError("Identifiants manquants");
     }
     if (service.instanceUrl) {
-      await allowInstance(service.instanceUrl);
+      await allowInstance(service.instanceUrl, service.kind);
     }
     await this.db.insert(services).values(service);
     if (secretless || secret === undefined) {
@@ -1043,7 +1046,7 @@ export class AccountManager {
     if (secret === null) {
       throw new AuthenticationError("Aucun secret enregistré pour ce service");
     }
-    return connect(
+    const plugin = await connect(
       {
         id: service.id,
         accountId: service.accountId,
@@ -1054,6 +1057,7 @@ export class AccountManager {
       newSecret => setSecret(service.id, newSecret),
       this.authOf(service)
     );
+    return import.meta.env.DEV ? devPlugin(plugin) : plugin;
   }
 
   /** Créée au premier usage du lancement, avec l'étape et l'échec laissés en base. */
