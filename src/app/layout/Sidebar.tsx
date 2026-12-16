@@ -272,7 +272,7 @@ export function Sidebar({
   const badges = useBadges(modules, current?.id);
   return (
     <nav className={styles.sidebar} aria-label={t("sidebar.label")}>
-      <div className={styles.brand} data-tauri-drag-region>
+      <div className={styles.brand} data-tauri-drag-region="deep">
         <img src={icon} alt="" width={32} height={32} />
         <span className={styles.label}>piéride</span>
       </div>

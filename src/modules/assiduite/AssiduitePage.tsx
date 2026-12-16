@@ -270,8 +270,12 @@ export function AssiduitePage({ module }: ModulePageProps) {
                   <th scope="col">{t("assiduite.table.kind")}</th>
                   <th scope="col">{t("assiduite.table.reason")}</th>
                   <th scope="col">{t("assiduite.table.date")}</th>
-                  <th scope="col">{t("assiduite.table.schedule")}</th>
-                  <th scope="col">{t("assiduite.table.duration")}</th>
+                  <th scope="col" data-secondary>
+                    {t("assiduite.table.schedule")}
+                  </th>
+                  <th scope="col" data-secondary>
+                    {t("assiduite.table.duration")}
+                  </th>
                   <th scope="col" data-end>
                     {t("assiduite.table.status")}
                   </th>
@@ -309,16 +313,22 @@ export function AssiduitePage({ module }: ModulePageProps) {
                           </button>
                         </span>
                       </td>
-                      <td data-muted={!item.reason || undefined}>
+                      <td
+                        className={styles.reason}
+                        data-muted={!item.reason || undefined}
+                      >
                         {item.reason ?? t("assiduite.noReason")}
                       </td>
                       <td className={styles.soft}>
                         {capitalize(shortDay.format(item.from), formats.locale)}
                       </td>
-                      <td className={styles.soft}>{schedule(item)}</td>
+                      <td className={styles.soft} data-secondary>
+                        {schedule(item)}
+                      </td>
                       <td
                         className={styles.duration}
                         data-alert={!item.justified || undefined}
+                        data-secondary
                       >
                         {hoursMinutes(item.durationMinutes)}
                       </td>

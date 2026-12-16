@@ -24,8 +24,9 @@ export function WindowControls({
   tone?: "onPage" | "onBrand";
 }) {
   const { t } = useTranslation();
+  const dragEdge = <div className={styles.dragEdge} data-tauri-drag-region />;
   if (isMac) {
-    return null;
+    return dragEdge;
   }
   const appWindow = getCurrentWindow();
   const actions = {
@@ -34,21 +35,24 @@ export function WindowControls({
     close: () => appWindow.close(),
   };
   return (
-    <div className={`${styles.controls} ${styles[tone]}`}>
-      {BUTTONS.map(action => (
-        <button
-          key={action}
-          type="button"
-          className={action === "close" ? styles.close : styles.button}
-          aria-label={t(`window.${action}`)}
-          title={t(`window.${action}`)}
-          onClick={() => void actions[action]()}
-        >
-          <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden="true">
-            <path d={ICONS[action]} />
-          </svg>
-        </button>
-      ))}
-    </div>
+    <>
+      {dragEdge}
+      <div className={`${styles.controls} ${styles[tone]}`}>
+        {BUTTONS.map(action => (
+          <button
+            key={action}
+            type="button"
+            className={action === "close" ? styles.close : styles.button}
+            aria-label={t(`window.${action}`)}
+            title={t(`window.${action}`)}
+            onClick={() => void actions[action]()}
+          >
+            <svg viewBox="0 0 24 24" width={18} height={18} aria-hidden="true">
+              <path d={ICONS[action]} />
+            </svg>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }

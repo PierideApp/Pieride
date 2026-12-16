@@ -1,5 +1,7 @@
 // Assiduité, d'après la maquette 06-vie-scolaire/02-assiduite (pieride_design/design/_src,
 // `assiduite`).
+@use "../../styles/compact" as *;
+
 .page {
   display: flex;
   flex-direction: column;
@@ -23,6 +25,10 @@
   margin: 0;
   padding: 0;
   list-style: none;
+
+  @include compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .stat {
@@ -163,6 +169,14 @@ $tones: (
     &[data-end] {
       text-align: right;
     }
+
+    @include compact {
+      padding: 0 var(--space-3);
+
+      &[data-secondary] {
+        display: none;
+      }
+    }
   }
 
   th {
@@ -200,6 +214,13 @@ $tones: (
       background: var(--color-accent-soft);
     }
   }
+}
+
+.reason {
+  width: 30%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .kind {
