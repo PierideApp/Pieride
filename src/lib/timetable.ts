@@ -139,13 +139,14 @@ const MIN_BREAK = 10;
  * Les cours d'une journée dans l'ordre, avec les pauses entre eux. Une pause d'au moins
  * 45 minutes qui touche la plage 12 h à 14 h est la pause méridienne.
  */
-export function withBreaks<T extends Timed>(
+export function withBreaks<T extends Timed & { service?: ServiceKind }>(
   items: readonly T[]
 ): DayEntry<T>[] {
   const sorted = [...items].sort((a, b) => a.from.getTime() - b.from.getTime());
   const entries: DayEntry<T>[] = [];
   let lastEnd: Date | null = null;
   let lastStart: Date | null = null;
+  let afterEvent = false;
   for (const item of sorted) {
     if (lastEnd && lastStart) {
       // Une fin à minuit vaut 24 h, pas 0 h (voir `minutesOfEnd`) : sinon la pause
@@ -157,7 +158,12 @@ export function withBreaks<T extends Timed>(
           kind: "break",
           from: lastEnd,
           to: item.from,
-          lunch: end - start >= 45 && start < 14 * 60 && end > 12 * 60,
+          lunch:
+            end - start >= 45 &&
+            start < 14 * 60 &&
+            end > 12 * 60 &&
+            !afterEvent &&
+            item.service !== "ical",
         });
       }
     }
@@ -165,6 +171,7 @@ export function withBreaks<T extends Timed>(
     if (!lastEnd || item.to > lastEnd) {
       lastEnd = item.to;
       lastStart = item.from;
+      afterEvent = item.service === "ical";
     }
   }
   return entries;

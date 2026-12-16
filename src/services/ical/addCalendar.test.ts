@@ -1,7 +1,6 @@
-// Tests de la logique de la pop-up « Ajouter un calendrier » (issue #58),
-// écrits AVANT l'optimisation : la validation et le contrôle de doublon sont
-// testés ici sans rendu React (le projet n'a pas de bibliothèque de test de
-// composants) — la pop-up délègue à ces fonctions pures.
+// Tests de la logique de la pop-up « Ajouter un calendrier » (issue #58) : la validation
+// et le contrôle de doublon sont testés ici sans rendu React (le projet n'a pas de
+// bibliothèque de test de composants) - la pop-up délègue à ces fonctions pures.
 import { describe, expect, it } from "vitest";
 
 import {
@@ -113,7 +112,7 @@ describe("couleurs de la pop-up", () => {
   it("propose 8 couleurs uniques, violet par défaut", () => {
     expect(CALENDAR_COLORS).toHaveLength(8);
     expect(new Set(CALENDAR_COLORS).size).toBe(8);
-    expect(CALENDAR_COLORS[0]).toBe("#7600ca");
+    expect(CALENDAR_COLORS[0]).toBe("#962dd8");
     expect(CALENDAR_COLORS.every(color => /^#[0-9a-f]{6}$/.test(color))).toBe(
       true
     );
@@ -130,8 +129,8 @@ describe("placement des erreurs de la pop-up (charte Pieride)", () => {
     expect(calendarErrorField("ical.httpNotAllowed")).toBe("url");
     expect(calendarErrorField("ical.alreadyAdded")).toBe("url");
     expect(calendarErrorField("ical.unreachable")).toBe("url");
-    // Le cas de la capture de Nathanaël : le lien ne répond pas ou ce n'est
-    // pas un calendrier — il va sous le champ Adresse, pas en bas à gauche.
+    // le lien ne répond pas ou ce n'est
+    // pas un calendrier - il va sous le champ Adresse, pas en bas à gauche.
     expect(calendarErrorField("ical.checkFailed")).toBe("url");
   });
 

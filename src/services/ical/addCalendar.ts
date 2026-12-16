@@ -6,15 +6,15 @@
 // chemin différent selon la source, juste une aide différente.
 import { calendarOrigin, normalizeCalendarUrl } from "./parse";
 
-/** Les 8 couleurs de la maquette, dans l'ordre : violet, bleu foncé, bleu clair, vert, jaune, orange, rouge, rose. */
+/** Les 8 couleurs proposées pour un calendrier, dans l'ordre : violet, bleu foncé, bleu clair, vert, jaune, orange, rouge, rose. */
 export const CALENDAR_COLORS = [
-  "#7600ca",
-  "#3a56d0",
-  "#2db9d8",
-  "#37bb12",
+  "#962dd8",
+  "#2b2bc2",
+  "#007fda",
+  "#12bb67",
   "#e8b048",
   "#dd6b00",
-  "#c50017",
+  "#dd0030",
   "#c50066",
 ] as const;
 
@@ -55,7 +55,7 @@ export function validateNewCalendar(
 
 /**
  * Le calendrier est-il déjà lié ? Même origine et même adresse complète : la
- * comparaison porte sur le secret entier, pas seulement sur le domaine — deux
+ * comparaison porte sur le secret entier, pas seulement sur le domaine - deux
  * calendriers Google différents ne sont pas le même calendrier.
  */
 export function isDuplicateCalendar(
@@ -69,7 +69,7 @@ export function isDuplicateCalendar(
  * Où afficher une erreur de la pop-up (charte Pieride : le message d'erreur
  * va juste sous le champ concerné, avec l'icône et la couleur d'erreur) :
  * - `"name"` : juste sous le champ « Nom » (nom vide) ;
- * - `"url"` : juste sous le champ « Adresse du calendrier » — adresse
+ * - `"url"` : juste sous le champ « Adresse du calendrier » - adresse
  *   invalide, `http://`, déjà ajoutée, lien qui ne répond pas ou qui n'est
  *   pas un calendrier ;
  * - `"form"` : en bas du formulaire, pour les erreurs qui ne concernent
@@ -84,6 +84,7 @@ export function calendarErrorField(messageKey: string): CalendarErrorField {
     case "ical.invalidUrl":
     case "ical.httpNotAllowed":
     case "ical.alreadyAdded":
+    case "ical.alreadyAddedOtherAccount":
     case "ical.unreachable":
     case "ical.checkFailed":
       return "url";

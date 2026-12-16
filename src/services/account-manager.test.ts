@@ -35,6 +35,7 @@ import {
   AccountManager,
   MANUAL_SYNC_INTERVAL,
   SYNC_INTERVAL,
+  syncable,
   SYNCED,
 } from "./account-manager";
 import {
@@ -129,6 +130,14 @@ const connect = vi.fn<ConnectService>(async () => ({
   },
 }));
 
+/** Un calendrier iCal : il ne fournit que l'emploi du temps (issue #58). */
+const connectIcal = vi.fn<ConnectService>(async () => ({
+  kind: "ical",
+  capabilities: {
+    TIMETABLE: { getWeeklyTimetable: weekStart => timetable(weekStart) },
+  },
+}));
+
 async function setup() {
   const driver = nodeDriver();
   await migrate(driver);
@@ -151,9 +160,32 @@ async function setup() {
   return { db, manager };
 }
 
+async function setupIcal() {
+  const driver = nodeDriver();
+  await migrate(driver);
+  const db = createDb(driver);
+  const manager = new AccountManager(db, { ical: connectIcal });
+  await manager.addAccount({
+    id: "camille",
+    firstName: "Camille",
+    lastName: "Test",
+  });
+  await manager.linkService(
+    {
+      id: "ical-1",
+      accountId: "camille",
+      kind: "ical",
+      instanceUrl: "https://calendar.example.com",
+    },
+    "https://calendar.example.com/cal.ics"
+  );
+  return { db, manager };
+}
+
 beforeEach(() => {
   secrets.clear();
   connect.mockReset();
+  connectIcal.mockReset();
   vi.mocked(allowInstance).mockClear();
   vi.mocked(openFile).mockClear();
   vi.mocked(saveFile).mockClear();
@@ -218,25 +250,101 @@ describe("AccountManager", () => {
     });
   });
 
-  it("ne synchronise plus un service masqué, et reprend quand il est réaffiché", async () => {
+  it("ne synchronise plus un calendrier iCal masqué, et reprend quand il est réaffiché", async () => {
+    // le test de masquage portait sur PRONOTE, qui ne doit
+    // plus être concerné : seul un calendrier iCal arrête sa synchro quand il
+    // est masqué (issue #58).
+    const { db, manager } = await setupIcal();
+    await manager.refresh("camille", "TIMETABLE", NOW);
+    expect(connectIcal).toHaveBeenCalledOnce();
+
+    // Masqué : la synchro ne le redemande plus, ses données restent en base.
+    await manager.updateCalendar("ical-1", { hidden: true });
+    timetable = async () => [course("nouveau", at(28, 10))];
+    await manager.refresh("camille", "TIMETABLE", LATER);
+    expect(connectIcal).toHaveBeenCalledOnce();
+    expect(await db.select().from(courses)).toHaveLength(2);
+
+    // Réaffiché : la synchro reprend et remplace les données.
+    await manager.updateCalendar("ical-1", { hidden: false });
+    await manager.refresh("camille", "TIMETABLE", LATER);
+    expect(connectIcal).toHaveBeenCalledTimes(2);
+    expect((await db.select().from(courses)).map(row => row.id)).toEqual([
+      "nouveau",
+    ]);
+  });
+
+  it("continue de synchroniser un service scolaire masqué : il ne fait que cacher ses cours", async () => {
+    // décocher PRONOTE dans le menu arrêtait toute sa
+    // synchro (notes, devoirs, actualités, renouvellement du jeton). Masquer
+    // ne cache que ses cours : la synchro continue, et la connexion en mémoire
+    // n'est pas oubliée.
     const { db, manager } = await setup();
     await manager.refresh("camille", "TIMETABLE", NOW);
     expect(connect).toHaveBeenCalledOnce();
 
-    // Masqué : la synchro ne le redemande plus, ses données restent en base.
     await manager.updateCalendar("pronote-1", { hidden: true });
     timetable = async () => [course("nouveau", at(28, 10))];
     await manager.refresh("camille", "TIMETABLE", LATER);
+    // La connexion en mémoire est réutilisée (pas de reconnexion), et les
+    // données sont remplacées : la synchro a bien eu lieu.
     expect(connect).toHaveBeenCalledOnce();
-    expect(await db.select().from(courses)).toHaveLength(2);
-
-    // Réaffiché : la synchro reprend et remplace les données.
-    await manager.updateCalendar("pronote-1", { hidden: false });
-    await manager.refresh("camille", "TIMETABLE", LATER);
-    expect(connect).toHaveBeenCalledTimes(2);
     expect((await db.select().from(courses)).map(row => row.id)).toEqual([
       "nouveau",
     ]);
+  });
+
+  it("syncable exclut un calendrier iCal masqué, pas un service scolaire masqué", async () => {
+    // Un calendrier mort et masqué ne doit plus compter dans l'état de synchro
+    // de la barre latérale : son erreur ne s'efface jamais, sinon. Un service
+    // scolaire masqué, lui, continue de se synchroniser : il compte toujours.
+    const { db: icalDb, manager: icalManager } = await setupIcal();
+    await icalManager.updateCalendar("ical-1", { hidden: true });
+    expect(
+      (
+        await icalDb
+          .select({ id: services.id })
+          .from(services)
+          .where(syncable())
+      ).map(row => row.id)
+    ).toEqual([]);
+
+    const { db, manager } = await setup();
+    await manager.updateCalendar("pronote-1", { hidden: true });
+    expect(
+      (
+        await db.select({ id: services.id }).from(services).where(syncable())
+      ).map(row => row.id)
+    ).toEqual(["pronote-1"]);
+  });
+
+  it("refreshOnly ne synchronise qu'un seul service, et rend son erreur", async () => {
+    // ajouter un calendrier relançait aussi PRONOTE. La
+    // pop-up d'ajout passe par cette méthode, qui ne touche qu'au nouveau
+    // service et rend le résultat sans lire la base.
+    const { db, manager } = await setup();
+    await manager.linkService(
+      {
+        id: "pronote-2",
+        accountId: "camille",
+        kind: "pronote",
+        instanceUrl: "https://0000000b.index-education.net/pronote/",
+      },
+      "jeton-2"
+    );
+    const error = await manager.refreshOnly("pronote-1", "TIMETABLE", NOW);
+    expect(error).toBeNull();
+    expect(connect).toHaveBeenCalledOnce();
+    const states = await db.select().from(syncState);
+    expect(states).toHaveLength(1);
+    expect(states[0]?.serviceId).toBe("pronote-1");
+
+    // En panne : l'erreur est rendue, sans lever.
+    timetable = async () => {
+      throw new ServiceUnavailable("Requête impossible : https://exemple.fr");
+    };
+    const failed = await manager.refreshOnly("pronote-1", "TIMETABLE", LATER);
+    expect(failed).toBe("ServiceUnavailable");
   });
 
   it("marque le service à reconnecter et ne note que le type d'erreur", async () => {

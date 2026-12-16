@@ -1,11 +1,17 @@
-// Tests d'intégration du service iCal (issue #58), écrits AVANT l'optimisation :
-// la connexion au calendrier, lien mort ou non, avec le `fetch` moqué — le
-// téléchargement réel n'a jamais lieu ici. Ils demandent `ical.js` pour le cas
-// valide : `pnpm add ical.js` avant `pnpm test`.
+// Tests d'intégration du service iCal (issue #58) : la connexion au calendrier,
+// lien mort ou non, avec `fetcher` moqué (`lib/http.ts`, délai de 60 s) : le
+// téléchargement réel n'a jamais lieu ici.
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { fetcher } from "@/lib/http";
+import { weekStart } from "@/lib/week";
 
 import { AuthenticationError, ServiceUnavailable } from "../shared/errors";
 import { connectIcal } from "./index";
+
+vi.mock("@/lib/http", () => ({ fetcher: vi.fn() }));
+
+const mockedFetcher = vi.mocked(fetcher);
 
 // Semaine du lundi 12 janvier 2026.
 const MONDAY = new Date(2026, 0, 12);
@@ -30,12 +36,12 @@ const VALID_ICS = wrap(
   ].join("\r\n")
 );
 
-const mockFetch = (status: number, text: string) =>
-  vi.fn().mockResolvedValue({
+const mockFetcher = (status: number, content: string) =>
+  mockedFetcher.mockResolvedValue({
     status,
-    ok: status >= 200 && status < 300,
-    text: async () => text,
-  } as Response);
+    content,
+    headers: new Headers(),
+  });
 
 // `connectIcal` ne sauvegarde jamais le secret (l'adresse est déjà au
 // trousseau) : le mock ne fait que consigner les secrets qu'on lui confie.
@@ -50,12 +56,12 @@ const connect = (secret: string) =>
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  mockedFetcher.mockReset();
 });
 
 describe("connexion au calendrier iCal", () => {
   it("télécharge la semaine et ne déclare que la capability TIMETABLE", async () => {
-    const fetch = mockFetch(200, VALID_ICS);
-    vi.stubGlobal("fetch", fetch);
+    mockFetcher(200, VALID_ICS);
     const plugin = await connect("https://calendar.example.com/cal.ics");
     expect(plugin.kind).toBe("ical");
     expect(Object.keys(plugin.capabilities)).toEqual(["TIMETABLE"]);
@@ -63,21 +69,24 @@ describe("connexion au calendrier iCal", () => {
       await plugin.capabilities.TIMETABLE?.getWeeklyTimetable(MONDAY);
     expect(courses).toHaveLength(1);
     expect(courses?.[0]?.subject).toBe("Réunion de famille");
-    expect(fetch).toHaveBeenCalledWith("https://calendar.example.com/cal.ics");
+    expect(mockedFetcher).toHaveBeenCalledWith({
+      url: new URL("https://calendar.example.com/cal.ics"),
+    });
   });
 
   it("convertit webcal:// en https:// avant de télécharger", async () => {
-    const fetch = mockFetch(200, VALID_ICS);
-    vi.stubGlobal("fetch", fetch);
+    mockFetcher(200, VALID_ICS);
     const plugin = await connect("webcal://calendar.example.com/cal.ics");
     await plugin.capabilities.TIMETABLE?.getWeeklyTimetable(MONDAY);
-    expect(fetch).toHaveBeenCalledWith("https://calendar.example.com/cal.ics");
+    expect(mockedFetcher).toHaveBeenCalledWith({
+      url: new URL("https://calendar.example.com/cal.ics"),
+    });
   });
 
   it.each([401, 403, 404])(
     "un lien mort (%s) est un ServiceUnavailable, jamais une AuthenticationError",
     async status => {
-      vi.stubGlobal("fetch", mockFetch(status, ""));
+      mockFetcher(status, "");
       const plugin = await connect("https://calendar.example.com/mort.ics");
       const error = await plugin.capabilities.TIMETABLE?.getWeeklyTimetable(
         MONDAY
@@ -88,7 +97,7 @@ describe("connexion au calendrier iCal", () => {
   );
 
   it("une erreur serveur (500) est un ServiceUnavailable", async () => {
-    vi.stubGlobal("fetch", mockFetch(500, ""));
+    mockFetcher(500, "");
     const plugin = await connect("https://calendar.example.com/cal.ics");
     await expect(
       plugin.capabilities.TIMETABLE?.getWeeklyTimetable(MONDAY)
@@ -96,7 +105,7 @@ describe("connexion au calendrier iCal", () => {
   });
 
   it("un calendrier injoignable (réseau) est un ServiceUnavailable", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("boom")));
+    mockedFetcher.mockRejectedValue(new Error("boom"));
     const plugin = await connect("https://calendar.example.com/cal.ics");
     await expect(
       plugin.capabilities.TIMETABLE?.getWeeklyTimetable(MONDAY)
@@ -104,10 +113,7 @@ describe("connexion au calendrier iCal", () => {
   });
 
   it("un fichier qui n'est pas un calendrier est un ServiceUnavailable", async () => {
-    vi.stubGlobal(
-      "fetch",
-      mockFetch(200, "<html>ceci n'est pas un calendrier</html>")
-    );
+    mockFetcher(200, "<html>ceci n'est pas un calendrier</html>");
     const plugin = await connect("https://calendar.example.com/cal.ics");
     await expect(
       plugin.capabilities.TIMETABLE?.getWeeklyTimetable(MONDAY)
@@ -115,16 +121,15 @@ describe("connexion au calendrier iCal", () => {
   });
 
   it("une adresse illisible est un ServiceUnavailable et ne télécharge rien", async () => {
-    const fetch = mockFetch(200, VALID_ICS);
-    vi.stubGlobal("fetch", fetch);
+    mockFetcher(200, VALID_ICS);
     await expect(connect("pas une adresse")).rejects.toBeInstanceOf(
       ServiceUnavailable
     );
-    expect(fetch).not.toHaveBeenCalled();
+    expect(mockedFetcher).not.toHaveBeenCalled();
   });
 
   it("le jeton de l'adresse privée ne sort jamais dans un message d'erreur", async () => {
-    vi.stubGlobal("fetch", mockFetch(404, ""));
+    mockFetcher(404, "");
     const plugin = await connect(
       "https://calendar.google.com/calendar/ical/family%40group.calendar.google.com/private-token-abc123/basic.ics"
     );
@@ -134,5 +139,31 @@ describe("connexion au calendrier iCal", () => {
     expect(error).toBeInstanceOf(ServiceUnavailable);
     expect(String(error.message)).not.toContain("private-token-abc123");
     expect(String(error.message)).not.toContain("family");
+  });
+
+  it("ne retélécharge pas le fichier pour une autre semaine", async () => {
+    // le fichier est gardé en mémoire, les autres semaines
+    // sont tirées de cette copie (issue #58).
+    mockFetcher(200, VALID_ICS);
+    const plugin = await connect("https://calendar.example.com/cal.ics");
+    const timetable = plugin.capabilities.TIMETABLE?.getWeeklyTimetable;
+    expect(timetable).toBeDefined();
+    const first = await timetable?.(MONDAY);
+    expect(first).toHaveLength(1);
+    const second = await timetable?.(new Date(2026, 0, 19));
+    expect(second).toHaveLength(0);
+    expect(mockedFetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("retélécharge le fichier à chaque synchro de la semaine en cours", async () => {
+    // La synchro (toutes les 30 minutes) reprend les changements du
+    // calendrier : la semaine en cours est toujours retéléchargée.
+    mockFetcher(200, VALID_ICS);
+    const plugin = await connect("https://calendar.example.com/cal.ics");
+    const timetable = plugin.capabilities.TIMETABLE?.getWeeklyTimetable;
+    const currentMonday = weekStart(new Date());
+    await timetable?.(currentMonday);
+    await timetable?.(currentMonday);
+    expect(mockedFetcher).toHaveBeenCalledTimes(2);
   });
 });

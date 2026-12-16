@@ -4,12 +4,12 @@
 // apparaissent tout de suite : la première synchro est lancée avant de fermer, et un lien
 // qui ne répond pas ou qui n'est pas un calendrier n'est pas gardé.
 //
-// Mise en page inspirée de la maquette « Ajouter un calendrier » de l'issue (renvoyée par
-// Nathanaël le 12 déc. 2026) : à gauche, la source du calendrier ; à droite, le nom,
+// Mise en page inspirée de la maquette « Ajouter un calendrier » de l'issue #58:
+// à gauche, la source du calendrier ; à droite, le nom,
 // l'adresse, la couleur. La maquette n'est qu'un schéma : on n'en reprend que la
 // disposition. Pas d'encadré « ADE détecté » ni de lecture intelligente ADE (hors #58),
 // pas de « Vacances et jours fériés » ni de « Calendrier vide » (hors périmètre : #84 et
-// plus tard) — uniquement des calendriers iCal externes, en lecture seule, comme le
+// plus tard) - uniquement des calendriers iCal externes, en lecture seule, comme le
 // demande l'issue #58.
 import {
   AlertCircle,
@@ -18,7 +18,6 @@ import {
   Link,
   Plus,
 } from "@getpapillon/papicons";
-import { and, eq } from "drizzle-orm";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -26,8 +25,6 @@ import { Button } from "@/components/Button/Button";
 import { ChoiceCard } from "@/components/ChoiceCard/ChoiceCard";
 import { ColorSwatches } from "@/components/ColorSwatches/ColorSwatches";
 import { TextField } from "@/components/TextField/TextField";
-import { db } from "@/database";
-import { syncState } from "@/database/schema";
 import { onOwnClose, useModalDialog } from "@/hooks/useModalDialog";
 import { allowInstance } from "@/lib/http";
 import { report } from "@/lib/log";
@@ -63,7 +60,7 @@ export function AddCalendarDialog({
   const [saving, setSaving] = useState(false);
   // Une erreur par champ, affichée juste sous le champ concerné (charte
   // Pieride : icône AlertCircle et couleur d'erreur, bordure du champ en
-  // rouge) — plus un seul message en bas du formulaire, loin du champ.
+  // rouge) - plus un seul message en bas du formulaire, loin du champ.
   // `formError` ne sert que pour les erreurs sans champ (pas de compte,
   // échec sans précision) : celles-là restent en bas, à leur place.
   const [nameError, setNameError] = useState<string | null>(null);
@@ -123,13 +120,19 @@ export function AddCalendarDialog({
       secret => isDuplicateCalendar([secret], fullUrl)
     );
     if (existing) {
-      setError("ical.alreadyAdded");
+      // Le même calendrier peut être lié à un autre compte : le message doit
+      // dire lequel
+      setError(
+        existing === accountId
+          ? "ical.alreadyAdded"
+          : "ical.alreadyAddedOtherAccount"
+      );
       return;
     }
     setSaving(true);
     try {
       // L'origine doit être ouverte au réseau avant la première synchro.
-      await allowInstance(fullUrl);
+      await allowInstance(fullUrl, "ical");
     } catch {
       setError("ical.unreachable");
       setSaving(false);
@@ -156,16 +159,16 @@ export function AddCalendarDialog({
       return;
     }
     // Les événements apparaissent tout de suite : la synchro est forcée, et un lien qui ne
-    // répond pas ou qui n'est pas un calendrier n'est pas gardé.
-    await accountManager.refresh(accountId, "TIMETABLE", new Date(), 0);
-    const [state] = await db
-      .select({ lastError: syncState.lastError })
-      .from(syncState)
-      .where(
-        and(eq(syncState.serviceId, id), eq(syncState.capability, "TIMETABLE"))
-      );
+    // répond pas ou qui n'est pas un calendrier n'est pas gardé. Seul le nouveau
+    // calendrier est synchronisé, jamais les autres services du compte
+    // `refreshOnly` rend l'erreur, la pop-up ne lit pas la base.
+    const lastError = await accountManager.refreshOnly(
+      id,
+      "TIMETABLE",
+      new Date()
+    );
     setSaving(false);
-    if (state?.lastError) {
+    if (lastError) {
       await accountManager.unlinkService(id);
       setError("ical.checkFailed");
       return;

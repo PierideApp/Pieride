@@ -101,8 +101,8 @@ describe("placeDay", () => {
   });
 
   it("garde sa demi-heure à un événement court, sans l'étirer à une heure", () => {
-    // Question ouverte de Nathanaël (12 déc.) : les petits événements ont le
-    // titre tronqué. Leur placement, lui, ne doit pas les étirer : 30 minutes
+    // les petits événements ont le titre tronqué. Leur placement,
+    // lui, ne doit pas les étirer : 30 minutes
     // restent 30 minutes, et deux événements courts qui se chevauchent se
     // partagent la largeur comme les longs.
     const placed = placeDay([
@@ -165,5 +165,33 @@ describe("withBreaks", () => {
           : `pause${entry.lunch ? " midi" : ""}`
       )
     ).toEqual(["français", "pause", "maths", "physique", "pause midi", "ses"]);
+  });
+
+  it("ne classe pas en pause méridienne l'espace entre un cours et un événement ical", () => {
+    const entries = withBreaks([
+      course("maths", at(8), at(12)),
+      { ...course("club", at(17), at(18)), service: "ical" as const },
+    ]);
+    expect(
+      entries.map(entry =>
+        entry.kind === "course"
+          ? entry.item.id
+          : `pause${entry.lunch ? " midi" : ""}`
+      )
+    ).toEqual(["maths", "pause", "club"]);
+  });
+
+  it("ne classe pas en pause méridienne l'espace entre une journée entière et un cours à 13 h", () => {
+    const entries = withBreaks([
+      { ...course("ferie", at(0), at(0)), service: "ical" as const },
+      course("maths", at(13), at(14)),
+    ]);
+    expect(
+      entries.map(entry =>
+        entry.kind === "course"
+          ? entry.item.id
+          : `pause${entry.lunch ? " midi" : ""}`
+      )
+    ).toEqual(["ferie", "pause", "maths"]);
   });
 });

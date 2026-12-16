@@ -1,6 +1,7 @@
 // Cours (maquettes 03-cours) : l'emploi du temps de la semaine ou d'un jour, et le détail
 // d'un cours dans le panneau de droite. Une autre semaine que celle de la synchro est demandée
 // au service à la première visite (hooks/useWeekData).
+import { Calendar, Gears, Plus } from "@getpapillon/papicons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router";
@@ -13,7 +14,7 @@ import { Page } from "@/components/Page/Page";
 import { Segmented } from "@/components/Segmented/Segmented";
 import { Spinner } from "@/components/Spinner/Spinner";
 import { SubjectEmoji } from "@/components/SubjectEmoji/SubjectEmoji";
-import { useAccounts } from "@/hooks/useAccounts";
+import { type AccountService, useAccounts } from "@/hooks/useAccounts";
 import { capitalize, useDateFormats } from "@/hooks/useFormats";
 import { useJump } from "@/hooks/useJump";
 import { useNow } from "@/hooks/useNow";
@@ -22,7 +23,7 @@ import {
   addDays,
   displayedToday,
   isoWeek,
-  isWeekendDay,
+  isWeekend,
   shiftDay,
   weekDays,
   weekStart,
@@ -69,7 +70,8 @@ export function CoursPage({ module }: ModulePageProps) {
     timetable.status === "ready" &&
     timetable.data.some(
       course =>
-        isWeekendDay(course.from) &&
+        course.service === "ical" &&
+        isWeekend(course.from) &&
         weekStart(course.from).getTime() === weekStart(date).getTime()
     );
   const shownWeekend = weekend || hasWeekendEvent;
@@ -82,6 +84,27 @@ export function CoursPage({ module }: ModulePageProps) {
       SERVICE_GROUPS[service.kind] === "school" ||
       SERVICE_GROUPS[service.kind] === "calendar"
   );
+  // Groupes de la maquette : les comptes scolaires, puis les calendriers iCal.
+  const school = calendars.filter(
+    service => SERVICE_GROUPS[service.kind] === "school"
+  );
+  const icalCalendars = calendars.filter(service => service.kind === "ical");
+  const calendarOption = (service: AccountService): MenuItem => {
+    const entry = calendarMenuEntry(service);
+    return {
+      kind: "option",
+      label: entry.label,
+      hint: entry.hint,
+      color: entry.color,
+      checked: entry.checked,
+      keepOpen: true,
+      onSelect: () => {
+        void accountManager
+          .updateCalendar(service.id, { hidden: !service.hidden })
+          .then(() => reload());
+      },
+    };
+  };
 
   const week = view === "week";
   const detailOf = (course: CourseView): DetailContent => ({
@@ -137,39 +160,38 @@ export function CoursPage({ module }: ModulePageProps) {
       <Menu
         label={t("cours.calendars")}
         items={[
-          { kind: "heading", label: t("cours.calendars") },
-          ...calendars.map((service): MenuItem => {
-            const entry = calendarMenuEntry(service);
-            return {
-              kind: "option",
-              label: entry.label,
-              hint: entry.hint,
-              color: entry.color,
-              checked: entry.checked,
-              keepOpen: true,
-              onSelect: () => {
-                void accountManager
-                  .updateCalendar(service.id, { hidden: !service.hidden })
-                  .then(() => reload());
-              },
-            };
-          }),
-          { kind: "separator" },
+          ...(school.length > 0
+            ? ([
+                { kind: "heading", label: t("cours.schoolAccounts") },
+                ...school.map(calendarOption),
+              ] satisfies MenuItem[])
+            : []),
+          ...(icalCalendars.length > 0
+            ? ([
+                { kind: "heading", label: t("cours.myCalendars") },
+                ...icalCalendars.map(calendarOption),
+              ] satisfies MenuItem[])
+            : []),
+          { kind: "heading", label: t("cours.inTimetable") },
           {
             kind: "option",
             label: t("cours.weekend"),
+            icon: Calendar,
             checked: weekend,
             keepOpen: true,
             onSelect: () => setPreference("showWeekend", !weekend),
           },
+          { kind: "separator" },
           {
             kind: "option",
             label: t("cours.addCalendar"),
+            icon: Plus,
             onSelect: () => setAddingCalendar(true),
           },
           {
             kind: "option",
             label: t("cours.manageCalendars"),
+            icon: Gears,
             onSelect: () =>
               showSettings(pathname, { section: "linkedAccounts" }),
           },

@@ -2,7 +2,6 @@
 // leur heure, côte à côte quand ils se chevauchent, la pause de midi et l'heure actuelle. La
 // grille occupe toute la hauteur ; les positions sont en minutes depuis sa première heure.
 import { Cutlery, Sun } from "@getpapillon/papicons";
-import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/Card/Card";
@@ -82,18 +81,11 @@ export function WeekView({
         ))}
       </div>
       {hasBanner && (
-        <div
-          className={styles.allDay}
-          style={{ "--days": days.length } as CSSProperties}
-        >
-          {days.map((day, index) => {
+        <div className={styles.allDay} style={{ "--days": days.length }}>
+          {days.map(day => {
             const events = banner.filter(event => sameDay(event.from, day));
             return (
-              <div
-                key={day.getTime()}
-                className={styles.allDayCell}
-                style={{ gridColumn: index + 1 }}
-              >
+              <div key={day.getTime()} className={styles.allDayCell}>
                 {events.map(event => (
                   <button
                     key={event.id}
@@ -158,34 +150,32 @@ export function WeekView({
                       </li>
                     )
                 )}
-              {placeDay(dayCourses).map(placed => {
-                return (
-                  <li
-                    key={placed.item.id}
-                    className={styles.slot}
-                    style={{
-                      "--from": top(placed.start),
-                      "--to": top(placed.end),
-                      "--column": placed.column,
-                      "--columns": placed.columns,
-                    }}
+              {placeDay(dayCourses).map(placed => (
+                <li
+                  key={placed.item.id}
+                  className={styles.slot}
+                  style={{
+                    "--from": top(placed.start),
+                    "--to": top(placed.end),
+                    "--column": placed.column,
+                    "--columns": placed.columns,
+                  }}
+                >
+                  <CourseCard
+                    course={placed.item}
+                    variant="compact"
+                    selected={selected === placed.item.id}
+                    onOpen={onOpen}
                   >
-                    <CourseCard
-                      course={placed.item}
-                      variant="compact"
-                      selected={selected === placed.item.id}
-                      onOpen={onOpen}
-                    >
-                      <span className={styles.visuallyHidden}>
-                        {t("cours.time", {
-                          from: formats.time.format(placed.item.from),
-                          to: formats.time.format(placed.item.to),
-                        })}
-                      </span>
-                    </CourseCard>
-                  </li>
-                );
-              })}
+                    <span className={styles.visuallyHidden}>
+                      {t("cours.time", {
+                        from: formats.time.format(placed.item.from),
+                        to: formats.time.format(placed.item.to),
+                      })}
+                    </span>
+                  </CourseCard>
+                </li>
+              ))}
               {nowShown && sameDay(day, now) && (
                 <li
                   className={styles.nowLine}

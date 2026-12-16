@@ -183,11 +183,12 @@
   }
 }
 
-// Pastille de couleur d'un calendrier ou d'un service (menu « Calendriers »).
+// Pastille de couleur d'un calendrier ou d'un service (menu « Calendriers ») :
+// carrée, comme sur la maquette, pas ronde.
 .dot {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   flex: none;
-  border-radius: 50%;
-  background: var(--dot);
+  border-radius: 4px;
+  background: var(--subject);
 }

@@ -2,7 +2,7 @@ import { and, count, eq, inArray, max } from "drizzle-orm";
 
 import { db } from "@/database";
 import { services, syncState } from "@/database/schema";
-import type { SyncedCapability } from "@/services/account-manager";
+import { syncable, type SyncedCapability } from "@/services/account-manager";
 import type { Capability } from "@/services/shared/plugin";
 
 import { Source, useQuery } from "./useQuery";
@@ -42,6 +42,7 @@ export function useAccountSync(
       .where(
         and(
           eq(services.accountId, accountId),
+          syncable(),
           inArray(syncState.capability, [...capabilities])
         )
       );

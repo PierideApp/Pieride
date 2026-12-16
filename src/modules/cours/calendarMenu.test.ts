@@ -23,7 +23,8 @@ describe("calendarMenuEntry", () => {
     expect(entry.hint).toBeUndefined();
   });
 
-  it("liste un calendrier iCal avec sa couleur choisie et son adresse", () => {
+  it("liste un calendrier iCal avec sa couleur choisie et « iCal » à la place de l'adresse", () => {
+    // la maquette montre « iCal », pas l'adresse du calendrier.
     const entry = calendarMenuEntry(
       service({
         kind: "ical",
@@ -34,7 +35,7 @@ describe("calendarMenuEntry", () => {
     );
     expect(entry.label).toBe("Week-end");
     expect(entry.color).toBe("#7600ca");
-    expect(entry.hint).toBe("https://calendar.google.com");
+    expect(entry.hint).toBe("iCal");
     expect(entry.checked).toBe(true);
   });
 

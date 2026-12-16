@@ -2,14 +2,7 @@
 // icône, puis une liste de choix rangés par groupes, le choix en cours coché. Se ferme au clic
 // dehors ou avec Échap ; les flèches passent d'un choix à l'autre.
 import { Check, ChevronDown, type Home } from "@getpapillon/papicons";
-import {
-  type CSSProperties,
-  type KeyboardEvent,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 
 import styles from "./Menu.module.scss";
 
@@ -159,7 +152,7 @@ export function Menu({
                 {item.color && (
                   <span
                     className={styles.dot}
-                    style={{ "--dot": item.color } as CSSProperties}
+                    style={{ "--subject": item.color }}
                     aria-hidden="true"
                   />
                 )}

@@ -125,8 +125,8 @@ describe("searchIndex", () => {
         course("piscine", {
           service: "ical",
           serviceId: "cal-weekend",
-          subject: "Piscine nath",
-          label: "Piscine nath",
+          subject: "Piscine",
+          label: "Piscine",
           calendarName: "Week-end",
           from: day(0),
           to: day(0),

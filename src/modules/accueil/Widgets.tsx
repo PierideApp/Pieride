@@ -38,7 +38,7 @@ import { useScore } from "@/hooks/useScore";
 import type { CourseView } from "@/hooks/useTimetable";
 import { average, history, subjectAverages } from "@/lib/grades";
 import { subjectStyle } from "@/lib/subjects";
-import { withBreaks } from "@/lib/timetable";
+import { inBanner, withBreaks } from "@/lib/timetable";
 import { sameDay, startOfDay } from "@/lib/week";
 import { CourseCard } from "@/modules/cours/CourseCard";
 import { TaskCheck } from "@/modules/taches/TaskCheck";
@@ -203,13 +203,24 @@ function CourseList({
           ) : null;
         }
         const course = entry.item;
+        // Journée entière : elle dure toute la journée, pas de « 00:00 » ni de
+        // durée de 0 min : on affiche « Journée entière », comme dans la vue jour.
         const ongoing =
-          course.status !== "canceled" && now >= course.from && now < course.to;
+          !course.allDay &&
+          course.status !== "canceled" &&
+          now >= course.from &&
+          now < course.to;
         return (
           <li key={course.id} className={styles.courseItem}>
             <span className={styles.courseTime}>
-              <strong>{formats.time.format(course.from)}</strong>
-              <span>{formats.time.format(course.to)}</span>
+              {course.allDay ? (
+                <strong>{t("cours.allDay")}</strong>
+              ) : (
+                <>
+                  <strong>{formats.time.format(course.from)}</strong>
+                  <span>{formats.time.format(course.to)}</span>
+                </>
+              )}
             </span>
             <CourseCard
               course={course}
@@ -237,9 +248,11 @@ function CourseList({
                 )
               }
             >
-              <span className={styles.courseDuration}>
-                {duration(minutesBetween(course.from, course.to))}
-              </span>
+              {!course.allDay && (
+                <span className={styles.courseDuration}>
+                  {duration(minutesBetween(course.from, course.to))}
+                </span>
+              )}
               {ongoing && (
                 <span
                   className={styles.courseProgress}
@@ -275,11 +288,15 @@ export function CoursesWidget({
 }) {
   const { t } = useTranslation();
   const formats = useDateFormats();
-  const held = remaining.filter(course => course.status !== "canceled");
+  // Un événement du bandeau (journée entière, plusieurs jours) reste dans la
+  // liste, mais ne compte pas comme un cours : sinon il bloque le widget.
+  const counts = (course: CourseView) =>
+    course.status !== "canceled" && !inBanner(course);
+  const held = remaining.filter(counts);
   // Journée finie (ou sans cours) : on montre le prochain jour d'école.
   const dayOver = held.length === 0;
   const nextName = formats.relativeDay(nextDay, now);
-  const first = nextCourses.find(course => course.status !== "canceled");
+  const first = nextCourses.find(counts);
 
   if (level === "mini") {
     const current = held[0];

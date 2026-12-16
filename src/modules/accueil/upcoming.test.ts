@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { CourseView } from "@/hooks/useTimetable";
 import { startOfDay } from "@/lib/week";
 
-import { dayCourses, todayRemaining } from "./upcoming";
+import { countRemainingCourses, dayCourses, todayRemaining } from "./upcoming";
 
 // Mercredi 28 octobre 2026.
 const today = startOfDay(new Date(2026, 9, 28, 10, 30));
@@ -30,8 +30,8 @@ describe("todayRemaining / dayCourses", () => {
       course("piscine", {
         service: "ical",
         serviceId: "cal",
-        subject: "Piscine nath",
-        label: "Piscine nath",
+        subject: "Piscine",
+        label: "Piscine",
         calendarName: "Week-end",
         from: at(28, 12),
         to: at(28, 13),
@@ -44,13 +44,41 @@ describe("todayRemaining / dayCourses", () => {
     ]);
   });
 
+  it("montre une journée entière le jour même, toute la journée", () => {
+    // une journée entière n'apparaissait pas le jour même
+    // (sa fin est minuit au début du jour, donc `to > now` est toujours faux).
+    const courses = [
+      course("fete", {
+        service: "ical",
+        serviceId: "cal",
+        subject: "Fête du village",
+        label: "Fête du village",
+        from: at(28, 0),
+        to: at(28, 0),
+        allDay: true,
+      }),
+      course("hier", {
+        service: "ical",
+        serviceId: "cal",
+        subject: "Hier",
+        label: "Hier",
+        from: at(27, 0),
+        to: at(27, 0),
+        allDay: true,
+      }),
+    ];
+    expect(todayRemaining(courses, today, now).map(item => item.id)).toEqual([
+      "fete",
+    ]);
+  });
+
   it("montre un événement iCal le lendemain, dans l'aperçu du prochain jour", () => {
     const courses = [
       course("piscine", {
         service: "ical",
         serviceId: "cal",
-        subject: "Piscine nath",
-        label: "Piscine nath",
+        subject: "Piscine",
+        label: "Piscine",
         from: at(29, 12),
         to: at(29, 13),
       }),
@@ -61,5 +89,35 @@ describe("todayRemaining / dayCourses", () => {
       "maths-demain",
     ]);
     expect(dayCourses(courses, today)).toEqual([]);
+  });
+});
+
+describe("countRemainingCourses", () => {
+  it("ne compte pas un événement iCal dans « cours restants », mais le garde dans la liste", () => {
+    // l'issue #58 et `docs/modules.md` disent qu'un
+    // événement ne compte pas dans « cours restants ».
+    const courses = [
+      course("maths", { from: at(28, 8), to: at(28, 9) }),
+      course("piscine", {
+        service: "ical",
+        serviceId: "cal",
+        subject: "Piscine",
+        label: "Piscine",
+        from: at(28, 12),
+        to: at(28, 13),
+      }),
+      course("anglais", { from: at(28, 14), to: at(28, 15) }),
+      course("annule", {
+        from: at(28, 16),
+        to: at(28, 17),
+        status: "canceled",
+      }),
+    ];
+    expect(todayRemaining(courses, today, now).map(item => item.id)).toEqual([
+      "piscine",
+      "anglais",
+      "annule",
+    ]);
+    expect(countRemainingCourses(todayRemaining(courses, today, now))).toBe(1);
   });
 });

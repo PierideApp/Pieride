@@ -70,7 +70,9 @@ export async function loadCourses(
       group: course.group ?? undefined,
       status: course.status ?? undefined,
       allDay: course.allDay || undefined,
-      description: course.description ?? undefined,
+      description: course.description
+        ? htmlToText(course.description)
+        : undefined,
       contents: course.contents?.map(content => ({
         ...content,
         description: content.description && htmlToText(content.description),

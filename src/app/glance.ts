@@ -1,7 +1,7 @@
 // Coup d'œil de la barre des tâches (UX §7) : le cours ou l'événement en cours
 // et le suivant, aujourd'hui, pour le compte affiché. Les cours annulés ne
-// comptent pas. Un calendrier activé y apparaît comme le service scolaire
-// (issue #58, précision de Nathanaël) ; un service masqué disparaît partout.
+// comptent pas. Les événements d'un calendrier activé y apparaissent comme les
+// cours du service scolaire ; un service masqué disparaît partout.
 import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { db } from "@/database";

@@ -62,22 +62,22 @@ describe("glanceCourses", () => {
       {
         serviceId: "cal",
         id: "piscine",
-        subject: "Piscine nath",
+        subject: "Piscine",
         from: at(28, 10),
         to: at(28, 11),
       },
       {
         serviceId: "cal",
-        id: "allemand",
-        subject: "Cours de soutien Allemand",
+        id: "concert",
+        subject: "concert",
         from: at(28, 14),
         to: at(28, 15),
       },
     ]);
 
     const glance = await glanceCourses("a", NOW, db);
-    expect(glance.current?.subject).toBe("Piscine nath");
-    expect(glance.next?.subject).toBe("Cours de soutien Allemand");
+    expect(glance.current?.subject).toBe("Piscine");
+    expect(glance.next?.subject).toBe("concert");
   });
 
   it("un calendrier ou un service scolaire masqué disparaît du coup d'œil", async () => {
@@ -103,7 +103,7 @@ describe("glanceCourses", () => {
       {
         serviceId: "cal",
         id: "piscine",
-        subject: "Piscine nath",
+        subject: "Piscine",
         from: at(28, 14),
         to: at(28, 15),
       },
