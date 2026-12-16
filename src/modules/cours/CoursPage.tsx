@@ -3,13 +3,17 @@
 // au service à la première visite (hooks/useWeekData).
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router";
 
+import { AddCalendarDialog } from "@/app/settings/AddCalendarDialog";
 import { DateNav } from "@/components/DateNav/DateNav";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
+import { Menu, type MenuItem } from "@/components/Menu/Menu";
 import { Page } from "@/components/Page/Page";
 import { Segmented } from "@/components/Segmented/Segmented";
 import { Spinner } from "@/components/Spinner/Spinner";
 import { SubjectEmoji } from "@/components/SubjectEmoji/SubjectEmoji";
+import { type AccountService, useAccounts } from "@/hooks/useAccounts";
 import { capitalize, useDateFormats } from "@/hooks/useFormats";
 import { useJump } from "@/hooks/useJump";
 import { useNow } from "@/hooks/useNow";
@@ -18,14 +22,21 @@ import {
   addDays,
   displayedToday,
   isoWeek,
+  isWeekendDay,
   shiftDay,
   weekDays,
+  weekStart,
 } from "@/lib/week";
 import type { ModulePageProps } from "@/modules/registry";
+import { accountManager } from "@/services";
+import { SERVICE_GROUPS } from "@/services/shared/plugin";
 import { useAccountStore } from "@/stores/accounts";
 import { type DetailContent, useDetailStore } from "@/stores/detail";
 import { useSettingsStore } from "@/stores/settings";
+import { useSettingsDialog } from "@/stores/settingsDialog";
+import { useSyncStore } from "@/stores/sync";
 
+import { calendarMenuEntry } from "./calendarMenu";
 import { CourseDetail } from "./CourseDetail";
 import { DayView } from "./DayView";
 import { WeekView } from "./WeekView";
@@ -34,9 +45,14 @@ type View = "week" | "day";
 
 export function CoursPage({ module }: ModulePageProps) {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   const accountId =
     useAccountStore(state => state.currentAccountId) ?? undefined;
   const weekend = useSettingsStore(state => state.showWeekend);
+  const setPreference = useSettingsStore(state => state.setPreference);
+  const showSettings = useSettingsDialog(state => state.show);
+  const reload = useSyncStore(state => state.reload);
+  const accounts = useAccounts();
   const openDetail = useDetailStore(state => state.open);
   const detailOpen = useDetailStore(state => state.content !== null);
   const formats = useDateFormats();
@@ -45,18 +61,62 @@ export function CoursPage({ module }: ModulePageProps) {
   const [view, setView] = useState<View>("week");
   const [date, setDate] = useState(home);
   const [selected, setSelected] = useState<string | null>(null);
+  const [addingCalendar, setAddingCalendar] = useState(false);
   const timetable = useTimetable(accountId, date);
+
+  // Le week-end s'affiche quand un calendrier y a un événement, même si le réglage le masque.
+  const hasWeekendEvent =
+    timetable.status === "ready" &&
+    timetable.data.some(
+      course =>
+        isWeekendDay(course.from) &&
+        weekStart(course.from).getTime() === weekStart(date).getTime()
+    );
+  const shownWeekend = weekend || hasWeekendEvent;
+  const currentAccount =
+    accounts.status === "ready"
+      ? accounts.data.find(candidate => candidate.id === accountId)
+      : undefined;
+  const calendars = (currentAccount?.services ?? []).filter(
+    service =>
+      SERVICE_GROUPS[service.kind] === "school" ||
+      SERVICE_GROUPS[service.kind] === "calendar"
+  );
+  // Groupes de la maquette : les comptes scolaires, puis les calendriers iCal.
+  const school = calendars.filter(
+    service => SERVICE_GROUPS[service.kind] === "school"
+  );
+  const icalCalendars = calendars.filter(service => service.kind === "ical");
+  const calendarOption = (service: AccountService): MenuItem => {
+    const entry = calendarMenuEntry(service);
+    return {
+      kind: "option",
+      label: entry.label,
+      hint: entry.hint,
+      color: entry.color,
+      icon: entry.icon,
+      checked: entry.checked,
+      keepOpen: true,
+      onSelect: () => {
+        void accountManager
+          .updateCalendar(service.id, { hidden: !service.hidden })
+          .then(() => reload());
+      },
+    };
+  };
 
   const week = view === "week";
   const detailOf = (course: CourseView): DetailContent => ({
     title: course.label,
-    subtitle: `${capitalize(formats.longDate.format(course.from), formats.locale)} · ${t(
-      "cours.time",
-      {
-        from: formats.time.format(course.from),
-        to: formats.time.format(course.to),
-      }
-    )}`,
+    subtitle: course.allDay
+      ? `${capitalize(formats.longDate.format(course.from), formats.locale)} · ${t("cours.allDay")}`
+      : `${capitalize(formats.longDate.format(course.from), formats.locale)} · ${t(
+          "cours.time",
+          {
+            from: formats.time.format(course.from),
+            to: formats.time.format(course.to),
+          }
+        )}`,
     media: <SubjectEmoji emoji={course.emoji} color={course.color} size={48} />,
     body: <CourseDetail accountId={accountId} course={course} />,
   });
@@ -86,68 +146,115 @@ export function CoursPage({ module }: ModulePageProps) {
       }
       badge={week ? String(isoWeek(date)) : formats.shortDate.format(date)}
       onPrevious={() =>
-        setDate(week ? addDays(date, -7) : shiftDay(date, -1, weekend))
+        setDate(week ? addDays(date, -7) : shiftDay(date, -1, shownWeekend))
       }
       onNext={() =>
-        setDate(week ? addDays(date, 7) : shiftDay(date, 1, weekend))
+        setDate(week ? addDays(date, 7) : shiftDay(date, 1, shownWeekend))
       }
       onToday={() => setDate(home)}
     />
   );
   const actions = (
-    <Segmented
-      name="cours-view"
-      label={t("cours.view")}
-      value={view}
-      options={[
-        { value: "day", label: t("cours.day") },
-        { value: "week", label: t("cours.week") },
-      ]}
-      onChange={setView}
-    />
+    <>
+      <Menu
+        label={t("cours.calendars")}
+        items={[
+          ...(school.length > 0
+            ? ([
+                { kind: "heading", label: t("cours.schoolAccounts") },
+                ...school.map(calendarOption),
+              ] satisfies MenuItem[])
+            : []),
+          ...(icalCalendars.length > 0
+            ? ([
+                { kind: "heading", label: t("cours.myCalendars") },
+                ...icalCalendars.map(calendarOption),
+              ] satisfies MenuItem[])
+            : []),
+          { kind: "heading", label: t("cours.inTimetable") },
+          {
+            kind: "option",
+            label: t("cours.weekend"),
+            checked: weekend,
+            keepOpen: true,
+            onSelect: () => setPreference("showWeekend", !weekend),
+          },
+          { kind: "separator" },
+          {
+            kind: "option",
+            label: t("cours.addCalendar"),
+            onSelect: () => setAddingCalendar(true),
+          },
+          {
+            kind: "option",
+            label: t("cours.manageCalendars"),
+            onSelect: () =>
+              showSettings(pathname, { section: "linkedAccounts" }),
+          },
+        ]}
+      />
+      <Segmented
+        name="cours-view"
+        label={t("cours.view")}
+        value={view}
+        options={[
+          { value: "day", label: t("cours.day") },
+          { value: "week", label: t("cours.week") },
+        ]}
+        onChange={setView}
+      />
+    </>
   );
 
   return (
-    <Page
-      title={t("modules.cours")}
-      navigation={navigation}
-      actions={actions}
-      flat
-    >
-      {timetable.status === "error" ? (
-        <EmptyState
-          icon={module.icon}
-          title={t("cours.error")}
-          text={t("errors.database")}
-        />
-      ) : timetable.status === "loading" ? (
-        <Spinner size="large" label={t("app.loading")} fill />
-      ) : week ? (
-        <WeekView
-          days={weekDays(date, weekend)}
-          courses={timetable.data}
-          waiting={timetable.fetching && timetable.data.length === 0}
-          now={now}
-          selected={detailOpen ? selected : null}
-          onOpen={open}
-          onPickDay={day => {
-            setDate(day);
-            setView("day");
-          }}
-        />
-      ) : (
-        <DayView
-          accountId={accountId}
-          day={date}
-          courses={timetable.data}
-          waiting={timetable.fetching && timetable.data.length === 0}
-          now={now}
-          selected={detailOpen ? selected : null}
-          icon={module.icon}
-          onOpen={open}
-          onPickDay={setDate}
-        />
-      )}
-    </Page>
+    <>
+      <Page
+        title={t("modules.cours")}
+        navigation={navigation}
+        actions={actions}
+        flat
+      >
+        {timetable.status === "error" ? (
+          <EmptyState
+            icon={module.icon}
+            title={t("cours.error")}
+            text={t("errors.database")}
+          />
+        ) : timetable.status === "loading" ? (
+          <Spinner size="large" label={t("app.loading")} fill />
+        ) : week ? (
+          <WeekView
+            days={weekDays(date, shownWeekend)}
+            courses={timetable.data}
+            waiting={timetable.fetching && timetable.data.length === 0}
+            now={now}
+            selected={detailOpen ? selected : null}
+            onOpen={open}
+            onPickDay={day => {
+              setDate(day);
+              setView("day");
+            }}
+          />
+        ) : (
+          <DayView
+            accountId={accountId}
+            day={date}
+            courses={timetable.data}
+            waiting={timetable.fetching && timetable.data.length === 0}
+            now={now}
+            selected={detailOpen ? selected : null}
+            icon={module.icon}
+            weekend={shownWeekend}
+            onOpen={open}
+            onPickDay={setDate}
+          />
+        )}
+      </Page>
+      <AddCalendarDialog
+        open={addingCalendar}
+        accountId={accountId}
+        onClose={() => setAddingCalendar(false)}
+      />
+    </>
   );
 }

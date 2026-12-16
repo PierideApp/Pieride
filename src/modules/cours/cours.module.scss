@@ -247,6 +247,52 @@ $status-colors: (
   padding: var(--space-3) var(--space-6) var(--space-3);
 }
 
+// Journées entières et événements de plusieurs jours (calendriers iCal) : un bandeau entre les
+// jours et la grille, une colonne par jour, un bouton par événement.
+.allDay {
+  display: grid;
+  grid-template-columns: repeat(var(--days, 7), minmax(0, 1fr));
+  padding-left: var(--gutter);
+  margin-bottom: var(--space-2);
+}
+
+.allDayCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0 var(--space-1);
+}
+
+.allDayEvent {
+  @include subject-shown;
+  @include tint(0.18);
+
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-bg);
+  box-shadow: inset 3px 0 0 var(--subject);
+  cursor: pointer;
+}
+
+.allDayLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .weekHead,
 .weekBody {
   display: grid;
@@ -424,6 +470,60 @@ $status-colors: (
   .slot .courseMeta {
     display: none;
   }
+}
+
+// Un titre long tient sur plusieurs lignes au lieu d'être coupé avec « … »
+// (« ANGLAI… », « Rencont… », « Spectac… ») : 2 lignes dès 40 px de haut de
+// carte — un cours d'une heure fait ~49 px, il était donc coupé à une ligne
+// avec l'ancien seuil de 64 px — 3 lignes dès 96 px, avec une police plus
+// petite sur les cartes courtes pour que les deux lignes tiennent. Sous 40 px
+// (cours de moins d'une demi-heure), une seule ligne reste possible : la police
+// est réduite pour faire tenir plus de caractères. Dans tous les cas, le titre
+// complet est au survol (`title` sur la carte) et dans le détail du cours. La
+// carte, elle, ne dépasse jamais de sa case : les cours qui se chevauchent se
+// partagent la largeur en colonnes (`placeDay`), ils ne se recouvrent pas.
+@container (height >= 40px) {
+  .slot .courseName {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 11.5px;
+    line-height: 14px;
+    white-space: normal;
+  }
+}
+
+@container (height >= 96px) {
+  .slot .courseName {
+    -webkit-line-clamp: 3;
+    font-size: 12.5px;
+    line-height: 17px;
+  }
+}
+
+@container (height < 40px) {
+  .slot .courseName {
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
+
+// Colonne étroite (cours qui se chevauchent, largeur partagée) : police réduite
+// pour que le titre tienne sur ses 2 lignes.
+@container (max-width: 120px) {
+  .slot .courseName {
+    font-size: 11px;
+  }
+}
+
+// Liste du jour : la carte est large, le nom tient sur 2 lignes au lieu d'être
+// coupé avec « … ».
+.course[data-variant="full"] .courseName {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
 }
 
 .lunchBand {

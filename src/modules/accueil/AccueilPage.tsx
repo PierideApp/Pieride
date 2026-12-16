@@ -24,7 +24,12 @@ import { useHomework } from "@/hooks/useHomework";
 import { useNews } from "@/hooks/useNews";
 import { useNow } from "@/hooks/useNow";
 import { useTimetable } from "@/hooks/useTimetable";
-import { sameDay, shiftDay, startOfDay } from "@/lib/week";
+import { shiftDay, startOfDay } from "@/lib/week";
+import {
+  countRemainingCourses,
+  dayCourses,
+  todayRemaining,
+} from "@/modules/accueil/upcoming";
 import { useToggleHomework } from "@/modules/taches/toggle";
 import { capabilitiesOf, type Capability } from "@/services/shared/plugin";
 import { useAccountStore } from "@/stores/accounts";
@@ -211,17 +216,17 @@ export function AccueilPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [editing]);
 
+  // Les événements d'un calendrier activé comptent parmi les cours du jour,
+  // comme dans Cours (issue #58, précision de Nathanaël) ; un calendrier masqué
+  // n'arrive déjà plus ici, `loadCourses` ne le lit pas.
   const remaining =
-    week.status === "ready"
-      ? week.data.filter(
-          course => sameDay(course.from, today) && course.to > now
-        )
-      : [];
-  const held = remaining.filter(course => course.status !== "canceled");
+    week.status === "ready" ? todayRemaining(week.data, today, now) : [];
+  // Un événement iCal n'est pas un cours : il reste dans la liste, mais ne
+  // compte pas dans « cours restants » (issue #58, `docs/modules.md`, revue de
+  // Zeikrom).
+  const remainingCount = countRemainingCourses(remaining);
   const nextCourses =
-    nextWeek.status === "ready"
-      ? nextWeek.data.filter(course => sameDay(course.from, nextDay))
-      : [];
+    nextWeek.status === "ready" ? dayCourses(nextWeek.data, nextDay) : [];
   const tasks =
     homework.status === "ready"
       ? homework.data.filter(item => item.dueAt >= today)
@@ -374,8 +379,8 @@ export function AccueilPage() {
           {capitalize(formats.longDate.format(now), formats.locale)}
           {shownCourses &&
             ` · ${
-              held.length > 0
-                ? t("accueil.coursesLeft", { count: held.length })
+              remainingCount > 0
+                ? t("accueil.coursesLeft", { count: remainingCount })
                 : t("accueil.noMoreCourses")
             }`}
         </p>

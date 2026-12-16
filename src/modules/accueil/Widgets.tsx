@@ -203,13 +203,25 @@ function CourseList({
           ) : null;
         }
         const course = entry.item;
+        // Journée entière : elle dure toute la journée, pas de « 00:00 » ni de
+        // durée de 0 min, on affiche « Journée entière » comme dans la vue jour
+        // (revue de Zeikrom : elle « s'affichait à minuit la veille »).
         const ongoing =
-          course.status !== "canceled" && now >= course.from && now < course.to;
+          !course.allDay &&
+          course.status !== "canceled" &&
+          now >= course.from &&
+          now < course.to;
         return (
           <li key={course.id} className={styles.courseItem}>
             <span className={styles.courseTime}>
-              <strong>{formats.time.format(course.from)}</strong>
-              <span>{formats.time.format(course.to)}</span>
+              {course.allDay ? (
+                <strong>{t("cours.allDay")}</strong>
+              ) : (
+                <>
+                  <strong>{formats.time.format(course.from)}</strong>
+                  <span>{formats.time.format(course.to)}</span>
+                </>
+              )}
             </span>
             <CourseCard
               course={course}
@@ -237,9 +249,11 @@ function CourseList({
                 )
               }
             >
-              <span className={styles.courseDuration}>
-                {duration(minutesBetween(course.from, course.to))}
-              </span>
+              {!course.allDay && (
+                <span className={styles.courseDuration}>
+                  {duration(minutesBetween(course.from, course.to))}
+                </span>
+              )}
               {ongoing && (
                 <span
                   className={styles.courseProgress}
@@ -279,6 +293,7 @@ export function CoursesWidget({
   // Journée finie (ou sans cours) : on montre le prochain jour d'école.
   const dayOver = held.length === 0;
   const nextName = formats.relativeDay(nextDay, now);
+  const nextDayName = capitalize(nextName, formats.locale);
   const first = nextCourses.find(course => course.status !== "canceled");
 
   if (level === "mini") {
@@ -291,16 +306,20 @@ export function CoursesWidget({
         title={t("modules.cours")}
         text={
           current
-            ? t("accueil.mini.course", {
-                subject: current.label,
-                time: formats.time.format(current.from),
-              })
-            : first
-              ? t("accueil.mini.nextCourse", {
-                  day: capitalize(nextName, formats.locale),
-                  subject: first.label,
-                  time: formats.time.format(first.from),
+            ? current.allDay
+              ? `${current.label} · ${t("cours.allDay")}`
+              : t("accueil.mini.course", {
+                  subject: current.label,
+                  time: formats.time.format(current.from),
                 })
+            : first
+              ? first.allDay
+                ? `${nextDayName} : ${first.label} · ${t("cours.allDay")}`
+                : t("accueil.mini.nextCourse", {
+                    day: nextDayName,
+                    subject: first.label,
+                    time: formats.time.format(first.from),
+                  })
               : t("accueil.noMoreCourses")
         }
       />
