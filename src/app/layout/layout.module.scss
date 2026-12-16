@@ -64,8 +64,7 @@
   flex-direction: column;
   flex-shrink: 0;
   width: 400px;
-  // Sous les boutons de la fenêtre, comme dans les maquettes (`inspector`).
-  padding: var(--space-8) var(--space-5) var(--space-5);
+  padding: 0 var(--space-5) var(--space-5);
   overflow: hidden auto;
   border-left: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -88,7 +87,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  margin-bottom: var(--space-5);
+  margin: 0 calc(-1 * var(--space-5)) var(--space-5);
+  // Sous les boutons de la fenêtre, comme dans les maquettes (`inspector`).
+  padding: var(--space-8) var(--space-5) 0;
 }
 
 .detailClose {
@@ -349,7 +350,7 @@
   flex-shrink: 0;
   gap: var(--space-2);
   width: var(--sidebar-width);
-  padding: var(--space-5) var(--space-3) var(--space-4);
+  padding: 0 var(--space-3) var(--space-4);
   // En hauteur seulement, comme les pages (components/Page).
   overflow: hidden auto;
   color: var(--brand-lavender);
@@ -365,11 +366,6 @@
     mask-image: linear-gradient(transparent, black 45%);
   }
 
-  // Sous macOS, les boutons natifs de la fenêtre sont posés en haut à gauche.
-  :global(:root[data-platform="mac"]) & {
-    padding-top: 44px;
-  }
-
   @include rail-motion(width, padding);
 
   @include rail {
@@ -382,7 +378,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: 0 var(--space-2) var(--space-3);
+  margin: 0 calc(-1 * var(--space-3));
+  padding: var(--space-5) 20px var(--space-3);
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 700;
@@ -392,11 +389,15 @@
     border-radius: var(--radius-s);
   }
 
-  @include rail-motion(padding);
+  // Sous macOS, les boutons natifs de la fenêtre sont posés en haut à gauche.
+  :global(:root[data-platform="mac"]) & {
+    padding-top: 44px;
+  }
 
-  // L'icône de 32 px.
+  @include rail-motion(margin);
+
   @include rail {
-    padding-inline: rail-inset(32px);
+    margin-inline: calc(-1 * var(--space-2));
   }
 }
 
@@ -681,6 +682,13 @@
   z-index: 10;
   display: flex;
   height: 40px;
+}
+
+.dragEdge {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 9;
+  height: var(--space-2);
 }
 
 .onPage {

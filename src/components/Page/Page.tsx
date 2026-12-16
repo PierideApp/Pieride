@@ -24,8 +24,10 @@ export function Page({
   return (
     <>
       <header className={styles.toolbar} data-tauri-drag-region>
-        <h1 className={styles.title}>{title}</h1>
-        {navigation}
+        <div className={styles.lead} data-tauri-drag-region>
+          <h1 className={styles.title}>{title}</h1>
+          {navigation}
+        </div>
         {actions && <div className={styles.actions}>{actions}</div>}
       </header>
       <section className={flat ? styles.flat : styles.content}>
