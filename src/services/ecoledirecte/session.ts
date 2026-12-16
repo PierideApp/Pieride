@@ -114,7 +114,7 @@ export async function photoOf(
   if (!isEcoledirecteUrl(url)) {
     throw new ServiceUnavailable("Adresse de photo ÉcoleDirecte invalide");
   }
-  await allowInstance(url.origin);
+  await allowInstance(url.origin, "ecoledirecte");
   url.searchParams.set("_", Date.now().toString());
   const response = await fetch(url, {
     headers: {
@@ -451,7 +451,7 @@ export class EcoledirecteSession {
               "ÉcoleDirecte a redirigé le téléchargement vers un domaine refusé"
             );
           }
-          await allowInstance(url.origin);
+          await allowInstance(url.origin, "ecoledirecte");
         }
         const headers = new Headers({
           "Content-Type": "application/x-www-form-urlencoded",
