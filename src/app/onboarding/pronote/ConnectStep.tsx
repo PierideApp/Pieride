@@ -318,12 +318,13 @@ export function ConnectStep({
             {t("onboarding.pronote.credentialsText")}
           </p>
 
-          <InfoCard type="info" title={t("onboarding.pronote.safeTitle")}>
-            <p className={styles.text}>
-              {t("onboarding.pronote.credentialsInfoText")}
-            </p>
-          </InfoCard>
-          <br></br>
+          <div className={pronote.stack}>
+            <InfoCard type="info" title={t("onboarding.pronote.safeTitle")}>
+              <p>
+                {t("onboarding.pronote.credentialsInfoText")}
+              </p>
+            </InfoCard>
+          </div>
           <div className={pronote.stack}>
             <TextField
               size="large"
