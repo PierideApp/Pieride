@@ -4,6 +4,7 @@
 import { Check } from "@getpapillon/papicons";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLookup } from "@/hooks/useLookup";
 
 import { Button } from "@/components/Button/Button";
 import { Card } from "@/components/Card/Card";
@@ -93,31 +94,16 @@ export function ConnectStep({
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
-  const knownEnt = school.ent ? Boolean(school.ent) : undefined;
-  const [entLookup, setEntLookup] = useState<{
-    url: string;
-    hasEnt: boolean;
-  } | null>(null);
 
-  useEffect(() => {
-    if (knownEnt !== undefined || school.url === DEMO_URL) {
-      return;
-    }
-    let cancelled = false;
-    findInstance(school.url)
-      .then(info => {
-        if (!cancelled) {
-          setEntLookup({ url: school.url, hasEnt: Boolean(info.ent) });
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [knownEnt, school.url]);
+  const lookup = useLookup(
+    school.ent || school.url === DEMO_URL ? "" : school.url,
+    findInstance,
+    0
+  );
 
   const hasEnt =
-    knownEnt ?? (entLookup?.url === school.url ? entLookup.hasEnt : false);
+    Boolean(school.ent) ||
+    (lookup.status === "ready" && Boolean(lookup.data.ent));
 
   // Quitter l'étape (Retour, fenêtre des Paramètres fermée) ferme aussi la page de connexion.
   useEffect(() => () => void closeEntLogin(), []);
