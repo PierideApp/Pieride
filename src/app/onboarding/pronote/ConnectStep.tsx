@@ -324,8 +324,7 @@ export function ConnectStep({
                 {t("onboarding.pronote.credentialsInfoText")}
               </p>
             </InfoCard>
-          </div>
-          <div className={pronote.stack}>
+
             <TextField
               size="large"
               label={t("onboarding.pronote.usernameLabel")}
