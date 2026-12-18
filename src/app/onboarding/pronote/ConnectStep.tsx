@@ -111,7 +111,6 @@ export function ConnectStep({
   const fail = (failure: unknown, nextPhase: Phase = { id: "ready" }) => {
     setPhase(nextPhase);
     setError(errorKey(failure));
-    setPassword("");
   };
 
   /** Crée le compte (ou remplace le secret du service refusé), puis la première synchro. */
@@ -195,6 +194,7 @@ export function ConnectStep({
 
   const submitCredentials = async () => {
     setError(null);
+    setPassword("");
     setPhase({ id: "syncing", done: 0 });
     try {
       const result = await loginWithCredentials(
@@ -457,6 +457,7 @@ export function ConnectStep({
               disabled={phase.id === "waiting"}
               onClick={() => {
                 setError(null);
+                setPassword("");
                 setPhase({ id: "credentials" });
               }}
             >
