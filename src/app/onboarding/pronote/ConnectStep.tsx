@@ -4,6 +4,7 @@
 import { Check } from "@getpapillon/papicons";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLookup } from "@/hooks/useLookup";
 
 import { Button } from "@/components/Button/Button";
 import { Card } from "@/components/Card/Card";
@@ -16,9 +17,11 @@ import { accountManager } from "@/services";
 import type { SyncedCapability } from "@/services/account-manager";
 import {
   closeEntLogin,
+  findInstance,
   isSameStudent,
   loadPhoto,
   loginDemo,
+  loginWithCredentials,
   loginWithEnt,
   openEntLogin,
   type PronoteLogin,
@@ -47,6 +50,7 @@ export interface Relink {
 type Phase =
   | { id: "ready" }
   | { id: "waiting" }
+  | { id: "credentials" }
   | { id: "pin"; finish: (pin: string) => Promise<PronoteLogin> }
   /** `done` : le nombre d'étapes terminées, la connexion comprise. */
   | { id: "syncing"; done: number };
@@ -64,7 +68,7 @@ export function ConnectStep({
   onBack,
   onDone,
 }: {
-  school: { url: string; name: string };
+  school: { url: string; name: string; ent?: string };
   relink?: Relink;
   onBack: () => void;
   onDone?: () => void;
@@ -86,13 +90,26 @@ export function ConnectStep({
   const [phase, setPhase] = useState<Phase>({ id: "ready" });
   /** Clé i18n du dernier échec. */
   const [error, setError] = useState<string | null>(null);
+  const [entFailed, setEntFailed] = useState(false);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [pin, setPin] = useState("");
+
+  const lookup = useLookup(
+    school.ent || school.url === DEMO_URL ? "" : school.url,
+    findInstance,
+    0
+  );
+
+  const hasEnt =
+    Boolean(school.ent) ||
+    (lookup.status === "ready" && Boolean(lookup.data.ent));
 
   // Quitter l'étape (Retour, fenêtre des Paramètres fermée) ferme aussi la page de connexion.
   useEffect(() => () => void closeEntLogin(), []);
 
-  const fail = (failure: unknown) => {
-    setPhase({ id: "ready" });
+  const fail = (failure: unknown, nextPhase: Phase = { id: "ready" }) => {
+    setPhase(nextPhase);
     setError(errorKey(failure));
   };
 
@@ -159,6 +176,7 @@ export function ConnectStep({
       if (!credentials) {
         setPhase({ id: "ready" });
         setError("onboarding.pronote.closed");
+        setEntFailed(true);
         return;
       }
       setPhase({ id: "syncing", done: 0 });
@@ -169,7 +187,29 @@ export function ConnectStep({
         await complete(result.login);
       }
     } catch (failure) {
+      setEntFailed(true);
       fail(failure);
+    }
+  };
+
+  const submitCredentials = async () => {
+    setError(null);
+    setPassword("");
+    setPhase({ id: "syncing", done: 0 });
+    try {
+      const result = await loginWithCredentials(
+        school.url,
+        username.trim(),
+        password,
+        deviceUUID
+      );
+      if (result.kind === "pin") {
+        setPhase({ id: "pin", finish: result.finish });
+      } else {
+        await complete(result.login);
+      }
+    } catch (failure) {
+      fail(failure, { id: "credentials" });
     }
   };
 
@@ -248,6 +288,76 @@ export function ConnectStep({
           ))}
         </Card>
       </div>
+    );
+  }
+
+  if (phase.id === "credentials") {
+    return (
+      <>
+        <BackButton
+          onClick={() => {
+            setError(null);
+            setPhase({ id: "ready" });
+            setPassword("");
+          }}
+        />
+        <form
+          className={styles.step}
+          onSubmit={event => {
+            event.preventDefault();
+            void submitCredentials();
+          }}
+        >
+          <p className={styles.eyebrow}>
+            {t("onboarding.pronote.loginEyebrow")}
+          </p>
+          <h1 className={styles.title}>
+            {t("onboarding.pronote.loginTitle", { name: school.name })}
+          </h1>
+          <p className={styles.text}>
+            {t("onboarding.pronote.credentialsText")}
+          </p>
+
+          <div className={pronote.stack}>
+            <InfoCard type="info" title={t("onboarding.pronote.safeTitle")}>
+              <p>
+                {t("onboarding.pronote.credentialsInfoText")}
+              </p>
+            </InfoCard>
+
+            <TextField
+              size="large"
+              label={t("onboarding.pronote.usernameLabel")}
+              required
+              autoComplete="username"
+              spellCheck={false}
+              value={username}
+              onChange={event => setUsername(event.target.value)}
+              autoFocus
+            />
+            <TextField
+              size="large"
+              label={t("onboarding.pronote.passwordLabel")}
+              type="password"
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={event => setPassword(event.target.value)}
+            />
+          </div>
+          {message}
+          <footer className={styles.footer}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="large"
+              disabled={username.trim() === "" || password === ""}
+            >
+              {t("onboarding.pronote.connect")}
+            </Button>
+          </footer>
+        </form>
+      </>
     );
   }
 
@@ -339,6 +449,21 @@ export function ConnectStep({
         {message}
 
         <footer className={styles.footer}>
+          {hasEnt && entFailed && (
+            <Button
+              variant="ghost"
+              size="large"
+              className={styles.footerStart}
+              disabled={phase.id === "waiting"}
+              onClick={() => {
+                setError(null);
+                setPassword("");
+                setPhase({ id: "credentials" });
+              }}
+            >
+              {t("onboarding.pronote.withoutEnt")}
+            </Button>
+          )}
           <Button
             variant="primary"
             size="large"
