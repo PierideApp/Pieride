@@ -4,7 +4,7 @@ import { desc, eq } from "drizzle-orm";
 
 import { db } from "@/database";
 import { news, services } from "@/database/schema";
-import { htmlToText } from "@/lib/html";
+import { htmlToTextWithLinks } from "@/lib/html";
 import type { News, ServiceKind } from "@/services/shared/models";
 
 import { Source, useQuery } from "./useQuery";
@@ -26,7 +26,7 @@ export async function loadNews(accountId: string): Promise<NewsView[]> {
     ...item,
     title: item.title ?? undefined,
     category: item.category ?? undefined,
-    content: htmlToText(item.content),
+    content: htmlToTextWithLinks(item.content),
     service,
   }));
 }

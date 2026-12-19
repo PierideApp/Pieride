@@ -20,7 +20,7 @@ import type {
   News,
   ServiceKind,
 } from "@/services/shared/models";
-import type { Capability } from "@/services/shared/plugin";
+import type { SyncCapability } from "@/services/shared/plugin";
 
 const createdAt = () =>
   integer("created_at", { mode: "timestamp_ms" })
@@ -66,7 +66,7 @@ export const syncState = sqliteTable(
   "sync_state",
   {
     serviceId: serviceId(),
-    capability: text("capability").$type<Capability>().notNull(),
+    capability: text("capability").$type<SyncCapability>().notNull(),
     lastSync: integer("last_sync", { mode: "timestamp_ms" }),
     /** Le type d'erreur seulement (`ServiceUnavailable`…), jamais son message. */
     lastError: text("last_error"),

@@ -117,6 +117,60 @@ describe("fetch global", () => {
   });
 });
 
+describe("ÉcoleDirecte et l'en-tête Origin", () => {
+  // Le plugin http de Tauri ajoute un Origin tiré de l'URL de la WebView :
+  // `http://localhost:1420` en dev, `tauri://localhost` en build. Le pare-feu
+  // d'ÉcoleDirecte refuse les origines localhost (403 « Request forbidden by
+  // administrative rules »), d'où un 403 en dev alors que tout passe en build.
+  // La fonction `unsafe-headers` du plugin est déjà activée : un Origin vide
+  // est retiré par le plugin, la requête part donc sans Origin.
+  const originOf = (call: unknown) =>
+    new Headers((call as [unknown, RequestInit?])[1]?.headers).get("Origin");
+
+  it("retire l'Origin des requêtes ÉcoleDirecte", async () => {
+    await fetch("https://api.ecoledirecte.com/v3/login.awp", {
+      method: "POST",
+      headers: { "Content-Type": "x-www-form-urlencoded" },
+      body: "data={}",
+    });
+    expect(plugin).toHaveBeenCalledOnce();
+    expect(originOf(plugin.mock.calls[0])).toBe("");
+  });
+
+  it("garde les autres en-têtes des requêtes ÉcoleDirecte", async () => {
+    await fetch("https://api.ecoledirecte.com/v3/login.awp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "x-www-form-urlencoded",
+        "User-Agent": "BlocksDirecte/1.0",
+      },
+      body: "data={}",
+    });
+    const headers = new Headers(plugin.mock.calls[0][1]?.headers);
+    expect(headers.get("Content-Type")).toBe("x-www-form-urlencoded");
+    expect(headers.get("User-Agent")).toBe("BlocksDirecte/1.0");
+    expect(headers.get("Origin")).toBe("");
+  });
+
+  it("laisse l'Origin des autres requêtes tranquille", async () => {
+    await fetch("https://exemple.fr/");
+    expect(plugin).toHaveBeenCalledOnce();
+    expect(new Headers(plugin.mock.calls[0][1]?.headers).has("Origin")).toBe(
+      false
+    );
+  });
+
+  it("retire l'Origin aussi via fetcher", async () => {
+    await fetcher({
+      url: new URL("https://api.ecoledirecte.com/v3/login.awp"),
+      method: "POST",
+      content: "{}",
+    });
+    expect(plugin).toHaveBeenCalledOnce();
+    expect(originOf(plugin.mock.calls[0])).toBe("");
+  });
+});
+
 describe("fetcher", () => {
   const url = new URL(
     "https://0000000a.index-education.net/pronote/appelfonction/3/42"
