@@ -12,6 +12,7 @@ import {
   courses,
   downloads,
   grades,
+  holidayDays,
   homework,
   news,
   periods,
@@ -34,7 +35,7 @@ import {
 import { allowInstance } from "@/lib/http";
 import { deleteSecret, getSecret, setSecret } from "@/lib/keyring";
 import { log } from "@/lib/log";
-import { addDays, isWeekend, schoolYear, weekStart } from "@/lib/week";
+import { addDays, isWeekend, schoolYear, startOfDay, weekStart } from "@/lib/week";
 
 import { type Change, changedCourses, newGrades, unseenNews } from "./changes";
 import { ServiceAuth } from "./shared/auth";
@@ -1503,15 +1504,33 @@ export class AccountManager {
     const from = weekStart(now);
     const to = addDays(from, 7);
     // La semaine d'abord : un cours d'une autre semaine ne doit pas en remplacer un de celle-ci.
+    const [fetchedCourses, fetchedHolidays] = await Promise.all([
+      methods.getWeeklyTimetable(from),
+      methods.getHolidayDays?.(from) ?? Promise.resolve([]),
+    ]);
     const list = uniqueById(
-      (await methods.getWeeklyTimetable(from)).filter(
-        course => course.from >= from && course.from < to
-      )
+      fetchedCourses.filter(course => course.from >= from && course.from < to)
     );
+    // Jours de congés de la semaine (à minuit), quand le service les envoie
+    // (ÉcoleDirecte : « CONGÉS »). Même règle que les cours : limités à la
+    // semaine, sans doublon. Un service qui ne les fournit pas n'en écrit aucun.
+    const holidays = [
+      ...new Map(
+        fetchedHolidays
+          .map(day => startOfDay(day))
+          .filter(day => day >= from && day < to)
+          .map(day => [day.getTime(), day] as const)
+      ).values(),
+    ];
     const week = and(
       eq(courses.serviceId, serviceId),
       gte(courses.from, from),
       lt(courses.from, to)
+    );
+    const holidayWeek = and(
+      eq(holidayDays.serviceId, serviceId),
+      gte(holidayDays.day, from),
+      lt(holidayDays.day, to)
     );
     if (found) {
       const before = await this.db
@@ -1538,6 +1557,7 @@ export class AccountManager {
     }
     return [
       this.db.delete(courses).where(week),
+      this.db.delete(holidayDays).where(holidayWeek),
       // Un événement iCal n'est pas un cours : son titre ne devient pas une matière
       // (Paramètres > Matières) et n'hérite d'aucune couleur ou emoji de matière.
       ...(kind === "ical"
@@ -1551,6 +1571,13 @@ export class AccountManager {
             this.db
               .insert(courses)
               .values(list.map(course => ({ ...course, serviceId }))),
+          ]
+        : []),
+      ...(holidays.length > 0
+        ? [
+            this.db
+              .insert(holidayDays)
+              .values(holidays.map(day => ({ serviceId, day }))),
           ]
         : []),
     ];

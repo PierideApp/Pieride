@@ -16,6 +16,7 @@ import { Spinner } from "@/components/Spinner/Spinner";
 import { SubjectEmoji } from "@/components/SubjectEmoji/SubjectEmoji";
 import { type AccountService, useAccounts } from "@/hooks/useAccounts";
 import { capitalize, useDateFormats } from "@/hooks/useFormats";
+import { useHolidayDays } from "@/hooks/useHolidayDays";
 import { useJump } from "@/hooks/useJump";
 import { useNow } from "@/hooks/useNow";
 import { type CourseView, useTimetable } from "@/hooks/useTimetable";
@@ -64,6 +65,7 @@ export function CoursPage({ module }: ModulePageProps) {
   const [selected, setSelected] = useState<string | null>(null);
   const [addingCalendar, setAddingCalendar] = useState(false);
   const timetable = useTimetable(accountId, date);
+  const holidays = useHolidayDays(accountId, date);
 
   // Le week-end s'affiche quand un calendrier y a un événement, même si le réglage le masque.
   const hasWeekendEvent =
@@ -230,7 +232,11 @@ export function CoursPage({ module }: ModulePageProps) {
           <WeekView
             days={weekDays(date, shownWeekend)}
             courses={timetable.data}
-            waiting={timetable.fetching && timetable.data.length === 0}
+            holidays={holidays.status === "ready" ? holidays.data : []}
+            waiting={
+              (timetable.fetching || holidays.fetching) &&
+              timetable.data.length === 0
+            }
             now={now}
             selected={detailOpen ? selected : null}
             onOpen={open}
@@ -244,7 +250,11 @@ export function CoursPage({ module }: ModulePageProps) {
             accountId={accountId}
             day={date}
             courses={timetable.data}
-            waiting={timetable.fetching && timetable.data.length === 0}
+            holidays={holidays.status === "ready" ? holidays.data : []}
+            waiting={
+              (timetable.fetching || holidays.fetching) &&
+              timetable.data.length === 0
+            }
             now={now}
             selected={detailOpen ? selected : null}
             icon={module.icon}

@@ -8,7 +8,8 @@ import { Button } from "@/components/Button/Button";
 import styles from "./EmptyState.module.scss";
 
 interface EmptyStateProps {
-  icon: typeof Home;
+  /** Sans icône : le titre et le texte seuls (carte congés, pas d'icône engrenage). */
+  icon?: typeof Home;
   title: string;
   text: string;
   action?: { label: string; onClick: () => void };
@@ -33,9 +34,11 @@ export function EmptyState({
           {backdrop}
         </p>
       )}
-      <span className={styles.icon} aria-hidden="true">
-        <Icon size={size === "small" ? 20 : 24} />
-      </span>
+      {Icon && (
+        <span className={styles.icon} aria-hidden="true">
+          <Icon size={size === "small" ? 20 : 24} />
+        </span>
+      )}
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.text}>{text}</p>
       {action && (

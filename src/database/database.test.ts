@@ -39,6 +39,7 @@ describe("migrate", () => {
       ["0009_periode_par_defaut"],
       ["0010_matieres_meme_nom"],
       ["0011_calendriers_ical"],
+      ["0012_jours_conges"],
     ]);
   });
 

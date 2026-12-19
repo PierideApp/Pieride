@@ -5,7 +5,7 @@ import {
 } from "@blockshub/blocksdirecte";
 
 import { bytesToBase64 } from "@/lib/buffer";
-import { addDays } from "@/lib/week";
+import { addDays, startOfDay } from "@/lib/week";
 
 import { ServiceUnavailable } from "../shared/errors";
 import type {
@@ -641,12 +641,46 @@ function toGrade(grade: MarkPayload, periodId: string): Grade | null {
   };
 }
 
-function toCourse(
-  item: Awaited<
-    ReturnType<Client["timetable"]["getTimetableBetweenDates"]>
-  >[number],
-  lesson?: Lesson
-): Course | null {
+type TimetableItem = Awaited<
+  ReturnType<Client["timetable"]["getTimetableBetweenDates"]>
+>[number];
+
+/** Normalise un libellé pour le comparer sans accents ni casse. */
+function normalizeLabel(value?: string | null): string | undefined {
+  return (
+    value
+      ?.normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim() || undefined
+  );
+}
+
+/**
+ * Un événement « CONGÉS » (ou « VACANCES ») d'ÉcoleDirecte : une journée de vacances,
+ * pas un cours. L'API renvoie ces jours avec des dates sans heure (00:00–00:00) ; le
+ * site les affiche « 07:00 - 23:00 » par convention. Le libellé est le signal : la
+ * durée ne permet pas de les distinguer d'un cours sans horaire.
+ */
+function isHolidayItem(item: TimetableItem): boolean {
+  const labels = [item.matiere, item.text]
+    .map(normalizeLabel)
+    .filter((label): label is string => Boolean(label));
+  return labels.some(
+    label =>
+      label === "conges" ||
+      label === "vacances" ||
+      label.startsWith("conges ") ||
+      label.startsWith("vacances ")
+  );
+}
+
+function toCourse(item: TimetableItem, lesson?: Lesson): Course | null {
+  // Un jour de congés n'est pas un cours : il ne devient pas un bloc de l'emploi
+  // du temps (les vues affichent la carte vacances à la place).
+  if (isHolidayItem(item)) {
+    return null;
+  }
   const from = parseDate(item.start_date);
   const to = parseDate(item.end_date);
   if (!from || !to) {
@@ -856,21 +890,43 @@ export function ecoledirecteCapabilities(session: EcoledirecteSession) {
   const available = new Set(
     session.selectedAccount.modules.map(module => module.code)
   );
+  // Un seul appel `getTimetableBetweenDates` par semaine synchronisée :
+  // `getWeeklyTimetable` et `getHolidayDays` partent en parallèle dans le
+  // même `Promise.all` (account-manager), elles partagent donc la même
+  // promesse en vol — la 2e ne refait pas la requête. La promesse est
+  // oubliée une fois résolue (ou en erreur) : une prochaine synchro refait
+  // un appel frais, jamais de données périmées.
+  const timetableInFlight = new Map<number, Promise<TimetableItem[]>>();
+  const timetableItems = (weekStart: Date): Promise<TimetableItem[]> => {
+    const start = new Date(weekStart);
+    start.setHours(0, 0, 0, 0);
+    const key = start.getTime();
+    const shared = timetableInFlight.get(key);
+    if (shared) {
+      return shared;
+    }
+    const promise = session.run(async client => {
+      const end = addDays(start, 6);
+      end.setHours(23, 59, 59, 999);
+      return client.timetable.getTimetableBetweenDates(start, end);
+    });
+    timetableInFlight.set(key, promise);
+    const forget = () => {
+      timetableInFlight.delete(key);
+    };
+    promise.then(forget, forget);
+    return promise;
+  };
   const timetable: CapabilityMethods["TIMETABLE"] = {
-    getWeeklyTimetable: weekStart =>
-      session.run(async client => {
-        const start = new Date(weekStart);
-        start.setHours(0, 0, 0, 0);
-        const end = addDays(start, 6);
-        end.setHours(23, 59, 59, 999);
-        const items = await client.timetable.getTimetableBetweenDates(
-          start,
-          end
-        );
-        const days = available.has("CAHIER_DE_TEXTES")
-          ? Array.from({ length: 7 }, (_, index) => addDays(start, index))
-          : [];
-        const lessons = new Map<string, HomeworkDay["matieres"]>();
+    getWeeklyTimetable: async weekStart => {
+      const items = await timetableItems(weekStart);
+      const start = new Date(weekStart);
+      start.setHours(0, 0, 0, 0);
+      const days = available.has("CAHIER_DE_TEXTES")
+        ? Array.from({ length: 7 }, (_, index) => addDays(start, index))
+        : [];
+      const lessons = new Map<string, HomeworkDay["matieres"]>();
+      await session.run(async client => {
         await Promise.all(
           days.map(async day => {
             const key = dateKey(day);
@@ -884,17 +940,46 @@ export function ecoledirecteCapabilities(session: EcoledirecteSession) {
             }
           })
         );
-        return items.flatMap(item => {
-          const date = parseDate(item.start_date);
-          const codeMatiere = decodeHomeworkCodeMatiere(item.codeMatiere);
-          const lesson = lessons
-            .get(date ? dateKey(date) : "")
-            ?.find(
-              subject => subject.codeMatiere === codeMatiere
-            )?.contenuDeSeance;
-          return toCourse(item, lesson) ?? [];
-        });
-      }),
+      });
+      return items.flatMap(item => {
+        const date = parseDate(item.start_date);
+        const codeMatiere = decodeHomeworkCodeMatiere(item.codeMatiere);
+        const lesson = lessons
+          .get(date ? dateKey(date) : "")
+          ?.find(
+            subject => subject.codeMatiere === codeMatiere
+          )?.contenuDeSeance;
+        return toCourse(item, lesson) ?? [];
+      });
+    },
+    // Jours de congés de la semaine, à minuit, d'après les items « CONGÉS »
+    // d'ÉcoleDirecte (détection `isHolidayItem`, même règle que `toCourse`).
+    // Les items viennent du même appel que les cours (fetch partagé en vol),
+    // pas d'une 2e requête. Un congé qui couvre plusieurs jours se déplie
+    // jour par jour ; un item sans date est ignoré. `start_date` et
+    // `end_date` sont inclusives : un congé d'un seul jour a les deux égales.
+    getHolidayDays: async weekStart => {
+      const items = await timetableItems(weekStart);
+      const days = new Map<number, Date>();
+      for (const item of items) {
+        if (!isHolidayItem(item)) {
+          continue;
+        }
+        const from = parseDate(item.start_date);
+        const to = parseDate(item.end_date);
+        if (!from || !to) {
+          continue;
+        }
+        for (
+          let day = startOfDay(from);
+          day.getTime() <= startOfDay(to).getTime();
+          day = addDays(day, 1)
+        ) {
+          days.set(day.getTime(), day);
+        }
+      }
+      return [...days.values()];
+    },
   };
 
   const homework: CapabilityMethods["HOMEWORK"] = {

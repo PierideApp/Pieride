@@ -23,7 +23,15 @@ import type {
 
 /** Chaque capability et les méthodes qu'un service doit fournir pour la déclarer (section 4 du schéma). */
 export interface CapabilityMethods {
-  TIMETABLE: { getWeeklyTimetable(weekStart: Date): Promise<Course[]> };
+  TIMETABLE: {
+    getWeeklyTimetable(weekStart: Date): Promise<Course[]>;
+    /**
+     * Les jours de congés de la semaine (à minuit, heure locale), quand le service les
+     * envoie (ÉcoleDirecte : « CONGÉS »). Facultative : un service qui ne les fournit pas
+     * (PRONOTE, iCal) n'écrit aucun jour de congés.
+     */
+    getHolidayDays?(weekStart: Date): Promise<Date[]>;
+  };
   HOMEWORK: {
     getHomeworks(weekStart: Date): Promise<Homework[]>;
     setHomeworkCompletion(id: string, done: boolean): Promise<void>;

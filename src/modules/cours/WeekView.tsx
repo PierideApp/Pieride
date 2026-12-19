@@ -8,6 +8,7 @@ import { Card } from "@/components/Card/Card";
 import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { Spinner } from "@/components/Spinner/Spinner";
 import { useDateFormats } from "@/hooks/useFormats";
+import { isHolidayWeek } from "@/hooks/useHolidayDays";
 import type { CourseView } from "@/hooks/useTimetable";
 import { subjectStyle } from "@/lib/subjects";
 import {
@@ -26,6 +27,7 @@ import { CourseCard } from "./CourseCard";
 export function WeekView({
   days,
   courses,
+  holidays,
   waiting,
   now,
   selected,
@@ -34,6 +36,8 @@ export function WeekView({
 }: {
   days: readonly Date[];
   courses: readonly CourseView[];
+  /** Jours de congés du service pour la semaine (table `holiday_days`). */
+  holidays: readonly Date[];
   /** Pas de cours, mais ils sont en route (synchro, semaine demandée) : on attend. */
   waiting: boolean;
   now: Date;
@@ -53,6 +57,9 @@ export function WeekView({
   const banner = shown.filter(inBanner);
   const grid = shown.filter(course => !inBanner(course));
   const hasBanner = banner.length > 0;
+  // Semaine en congés seulement si elle n'a aucun cours normal : la carte
+  // congés ne couvre jamais une semaine qui contient un cours.
+  const holidayWeek = shown.length === 0 && isHolidayWeek(days, holidays);
   const range = hourRange(grid);
   const hours = range.last - range.first;
   const top = (minutes: number) => minutes - range.first * 60;
@@ -195,7 +202,11 @@ export function WeekView({
                 <EmptyState
                   icon={Sun}
                   title={t("cours.empty.title")}
-                  text={t("cours.empty.text")}
+                  text={
+                    holidayWeek
+                      ? t("cours.holiday.text")
+                      : t("cours.empty.text")
+                  }
                 />
               </Card>
             )}
