@@ -535,3 +535,251 @@ describe("ÉcoleDirecte attachments", () => {
     ).resolves.toEqual(bytes);
   });
 });
+
+describe("ÉcoleDirecte congés", () => {
+  const timetableWith = (items: unknown[]) => {
+    const client = {
+      timetable: {
+        getTimetableBetweenDates: async () => items,
+      },
+      homework: {
+        getHomeworksForDate: async () => ({ matieres: [] }),
+      },
+    } as unknown as Client;
+    const session = {
+      selectedAccount: { modules: [{ code: "EDT" }] },
+      run: async <T>(request: (value: Client) => Promise<T>) => request(client),
+    } as unknown as EcoledirecteSession;
+    return ecoledirecteCapabilities(session).TIMETABLE!;
+  };
+
+  // Même montage, avec un compteur d'appels `getTimetableBetweenDates` :
+  // une semaine synchronisée ne doit faire qu'un seul appel, cours et
+  // congés demandés en parallèle dans le même `Promise.all`.
+  const countingTimetable = (items: unknown[]) => {
+    let calls = 0;
+    const client = {
+      timetable: {
+        getTimetableBetweenDates: async () => {
+          calls += 1;
+          return items;
+        },
+      },
+      homework: {
+        getHomeworksForDate: async () => ({ matieres: [] }),
+      },
+    } as unknown as Client;
+    const session = {
+      selectedAccount: { modules: [{ code: "EDT" }] },
+      run: async <T>(request: (value: Client) => Promise<T>) => request(client),
+    } as unknown as EcoledirecteSession;
+    return {
+      timetable: ecoledirecteCapabilities(session).TIMETABLE!,
+      calls: () => calls,
+    };
+  };
+
+  // Les fixtures miment la réponse de l'API ÉcoleDirecte, qui renvoie
+  // `start_date` / `end_date` en snake_case : on les pose en clés calculées
+  // pour que la règle camelcase les accepte.
+  const course = (overrides: Record<string, unknown> = {}) => ({
+    id: 1,
+    text: "Mathématiques",
+    matiere: "Mathématiques",
+    codeMatiere: "MATH",
+    typeCours: "COURS",
+    ["start_date"]: "2026-12-21 08:00:00",
+    ["end_date"]: "2026-12-21 09:00:00",
+    ...overrides,
+  });
+
+  const conges = (overrides: Record<string, unknown> = {}) => ({
+    id: 2,
+    text: "CONGÉS",
+    matiere: "",
+    codeMatiere: "",
+    typeCours: "COURS",
+    ["start_date"]: "2026-12-21",
+    ["end_date"]: "2026-12-21",
+    ...overrides,
+  });
+
+  it("ne retient pas un jour de congés (dates sans heure)", async () => {
+    const timetable = timetableWith([conges()]);
+    await expect(
+      timetable.getWeeklyTimetable(new Date(2026, 11, 21))
+    ).resolves.toEqual([]);
+  });
+
+  it("ne retient pas un jour de congés même avec des heures (07:00–23:00)", async () => {
+    const timetable = timetableWith([
+      conges({
+        matiere: "CONGÉS",
+        ["start_date"]: "2026-12-21 07:00:00",
+        ["end_date"]: "2026-12-21 23:00:00",
+      }),
+    ]);
+    await expect(
+      timetable.getWeeklyTimetable(new Date(2026, 11, 21))
+    ).resolves.toEqual([]);
+  });
+
+  it("retient les cours d'une semaine avec un jour de congés", async () => {
+    const timetable = timetableWith([
+      course(),
+      conges({
+        id: 3,
+        ["start_date"]: "2026-12-22",
+        ["end_date"]: "2026-12-22",
+      }),
+    ]);
+    await expect(
+      timetable.getWeeklyTimetable(new Date(2026, 11, 21))
+    ).resolves.toMatchObject([{ subject: "Mathématiques" }]);
+  });
+
+  it("retient un cours dont le libellé mentionne les congés sans être un jour de congés", async () => {
+    const timetable = timetableWith([
+      course({
+        matiere: "Histoire",
+        text: "Les congés payés de 1936",
+      }),
+    ]);
+    await expect(
+      timetable.getWeeklyTimetable(new Date(2026, 11, 21))
+    ).resolves.toMatchObject([{ subject: "Histoire" }]);
+  });
+
+  it("donne les jours de congés d'une semaine (dates sans heure)", async () => {
+    const timetable = timetableWith([
+      conges(),
+      conges({
+        id: 3,
+        ["start_date"]: "2026-12-22",
+        ["end_date"]: "2026-12-22",
+      }),
+    ]);
+    await expect(
+      timetable.getHolidayDays!(new Date(2026, 11, 21))
+    ).resolves.toEqual([new Date(2026, 11, 21), new Date(2026, 11, 22)]);
+  });
+
+  it("donne un jour de congés même avec des heures (07:00–23:00)", async () => {
+    const timetable = timetableWith([
+      conges({
+        matiere: "CONGÉS",
+        ["start_date"]: "2026-12-21 07:00:00",
+        ["end_date"]: "2026-12-21 23:00:00",
+      }),
+    ]);
+    await expect(
+      timetable.getHolidayDays!(new Date(2026, 11, 21))
+    ).resolves.toEqual([new Date(2026, 11, 21)]);
+  });
+
+  it("déplie un congé sur plusieurs jours", async () => {
+    const timetable = timetableWith([
+      conges({ ["start_date"]: "2026-12-21", ["end_date"]: "2026-12-23" }),
+    ]);
+    await expect(
+      timetable.getHolidayDays!(new Date(2026, 11, 21))
+    ).resolves.toEqual([
+      new Date(2026, 11, 21),
+      new Date(2026, 11, 22),
+      new Date(2026, 11, 23),
+    ]);
+  });
+
+  it("ne donne aucun jour pour une semaine de cours normaux", async () => {
+    const timetable = timetableWith([course()]);
+    await expect(
+      timetable.getHolidayDays!(new Date(2026, 11, 21))
+    ).resolves.toEqual([]);
+  });
+
+  it("ne donne pas deux fois le même jour", async () => {
+    const timetable = timetableWith([conges(), conges({ id: 3 })]);
+    await expect(
+      timetable.getHolidayDays!(new Date(2026, 11, 21))
+    ).resolves.toEqual([new Date(2026, 11, 21)]);
+  });
+
+  it("ne donne pas un cours dont le libellé mentionne les congés", async () => {
+    const timetable = timetableWith([
+      course({
+        matiere: "Histoire",
+        text: "Les congés payés de 1936",
+      }),
+    ]);
+    await expect(
+      timetable.getHolidayDays!(new Date(2026, 11, 21))
+    ).resolves.toEqual([]);
+  });
+
+  it("un seul appel pour la semaine, cours et congés demandés en parallèle", async () => {
+    const { timetable, calls } = countingTimetable([
+      course(),
+      conges({
+        id: 3,
+        ["start_date"]: "2026-12-22",
+        ["end_date"]: "2026-12-22",
+      }),
+    ]);
+    const week = new Date(2026, 11, 21);
+    const [courses, holidays] = await Promise.all([
+      timetable.getWeeklyTimetable(week),
+      timetable.getHolidayDays!(week),
+    ]);
+    expect(calls()).toBe(1);
+    expect(courses).toMatchObject([{ subject: "Mathématiques" }]);
+    expect(holidays).toEqual([new Date(2026, 11, 22)]);
+  });
+
+  it("un seul appel pour une semaine de congés", async () => {
+    const { timetable, calls } = countingTimetable([
+      conges(),
+      conges({
+        id: 3,
+        ["start_date"]: "2026-12-22",
+        ["end_date"]: "2026-12-22",
+      }),
+    ]);
+    const week = new Date(2026, 11, 21);
+    const [courses, holidays] = await Promise.all([
+      timetable.getWeeklyTimetable(week),
+      timetable.getHolidayDays!(week),
+    ]);
+    expect(calls()).toBe(1);
+    expect(courses).toEqual([]);
+    expect(holidays).toEqual([new Date(2026, 11, 21), new Date(2026, 11, 22)]);
+  });
+
+  it("un seul appel pour une semaine de cours normaux", async () => {
+    const { timetable, calls } = countingTimetable([course()]);
+    const week = new Date(2026, 11, 21);
+    const [courses, holidays] = await Promise.all([
+      timetable.getWeeklyTimetable(week),
+      timetable.getHolidayDays!(week),
+    ]);
+    expect(calls()).toBe(1);
+    expect(courses).toMatchObject([{ subject: "Mathématiques" }]);
+    expect(holidays).toEqual([]);
+  });
+
+  it("une nouvelle synchro refait un appel (partage en vol seulement)", async () => {
+    const { timetable, calls } = countingTimetable([course()]);
+    const week = new Date(2026, 11, 21);
+    await timetable.getWeeklyTimetable(week);
+    await timetable.getHolidayDays!(week);
+    expect(calls()).toBe(2);
+  });
+
+  it("deux semaines différentes font deux appels", async () => {
+    const { timetable, calls } = countingTimetable([course()]);
+    await Promise.all([
+      timetable.getWeeklyTimetable(new Date(2026, 11, 21)),
+      timetable.getHolidayDays!(new Date(2026, 11, 28)),
+    ]);
+    expect(calls()).toBe(2);
+  });
+});

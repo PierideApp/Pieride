@@ -320,6 +320,9 @@
       "title": "No classes that day",
       "text": "Enjoy your day!"
     },
+    "holiday": {
+      "text": "You're on holiday."
+    },
     "recess": "Recess",
     "dueToday": "Due today",
     "dueTomorrow": "Due tomorrow",

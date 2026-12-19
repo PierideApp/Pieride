@@ -320,6 +320,9 @@
       "title": "Aucun cours ce jour-là",
       "text": "Profite de ta journée !"
     },
+    "holiday": {
+      "text": "Tu es en congés."
+    },
     "recess": "Récréation",
     "dueToday": "Pour aujourd'hui",
     "dueTomorrow": "Pour demain",

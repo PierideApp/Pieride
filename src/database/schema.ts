@@ -207,6 +207,22 @@ export const courses = sqliteTable(
   ]
 );
 
+/**
+ * Jours de congés d'un service (ÉcoleDirecte : « CONGÉS ») : des journées sans cours,
+ * pas des cours. Écrits pendant la synchro de l'emploi du temps, lus par les vues
+ * Cours pour la carte vide (« Ce sont les congés. »). Un jour de congés n'apparaît
+ * ni dans l'emploi du temps, ni dans l'Accueil.
+ */
+export const holidayDays = sqliteTable(
+  "holiday_days",
+  {
+    serviceId: serviceId(),
+    /** Minuit, heure locale, du jour de congé. */
+    day: integer("day", { mode: "timestamp_ms" }).notNull(),
+  },
+  t => [primaryKey({ columns: [t.serviceId, t.day] })]
+);
+
 export const homework = sqliteTable(
   "homework",
   {

@@ -11,6 +11,7 @@ import { Segmented } from "@/components/Segmented/Segmented";
 import { Spinner } from "@/components/Spinner/Spinner";
 import { SubjectEmoji } from "@/components/SubjectEmoji/SubjectEmoji";
 import { capitalize, useDateFormats } from "@/hooks/useFormats";
+import { useHolidayDays } from "@/hooks/useHolidayDays";
 import { useJump } from "@/hooks/useJump";
 import { useNow } from "@/hooks/useNow";
 import { type CourseView, useTimetable } from "@/hooks/useTimetable";
@@ -46,6 +47,7 @@ export function CoursPage({ module }: ModulePageProps) {
   const [date, setDate] = useState(home);
   const [selected, setSelected] = useState<string | null>(null);
   const timetable = useTimetable(accountId, date);
+  const holidays = useHolidayDays(accountId, date);
 
   const week = view === "week";
   const detailOf = (course: CourseView): DetailContent => ({
@@ -126,7 +128,11 @@ export function CoursPage({ module }: ModulePageProps) {
         <WeekView
           days={weekDays(date, weekend)}
           courses={timetable.data}
-          waiting={timetable.fetching && timetable.data.length === 0}
+          holidays={holidays.status === "ready" ? holidays.data : []}
+          waiting={
+            (timetable.fetching || holidays.fetching) &&
+            timetable.data.length === 0
+          }
           now={now}
           selected={detailOpen ? selected : null}
           onOpen={open}
@@ -140,7 +146,11 @@ export function CoursPage({ module }: ModulePageProps) {
           accountId={accountId}
           day={date}
           courses={timetable.data}
-          waiting={timetable.fetching && timetable.data.length === 0}
+          holidays={holidays.status === "ready" ? holidays.data : []}
+          waiting={
+            (timetable.fetching || holidays.fetching) &&
+            timetable.data.length === 0
+          }
           now={now}
           selected={detailOpen ? selected : null}
           icon={module.icon}
