@@ -40,6 +40,34 @@ const isExternal = (url: URL) =>
 // d'une session, une seule sans réponse bloquerait la connexion (comme dans Papillon).
 const TIMEOUT = 60_000;
 
+// ÉcoleDirecte : le plugin http de Tauri ajoute un en-tête Origin tiré de
+// l'URL de la WebView — `http://localhost:1420` en dev, `tauri://localhost`
+// en build. Le pare-feu d'ÉcoleDirecte refuse les origines localhost (403
+// « Request forbidden by administrative rules »), d'où un 403 en dev alors
+// que tout passe en build. La fonction `unsafe-headers` du plugin est déjà
+// activée dans Cargo.toml : un Origin vide est retiré par le plugin, la
+// requête part donc sans Origin, comme l'appli mobile officielle.
+const ECOLEDIRECTE_ORIGIN = "https://api.ecoledirecte.com";
+
+/** Sans Origin pour ÉcoleDirecte, sans toucher aux autres requêtes. */
+function dropOriginForEcoledirecte(
+  input: RequestInfo | URL,
+  init?: RequestInit
+): RequestInit | undefined {
+  const url = new URL(
+    input instanceof Request ? input.url : input,
+    location.href
+  );
+  if (url.origin !== ECOLEDIRECTE_ORIGIN) {
+    return init;
+  }
+  const headers = new Headers(
+    init?.headers ?? (input instanceof Request ? input.headers : undefined)
+  );
+  headers.set("Origin", "");
+  return { ...init, headers };
+}
+
 async function externalFetch(
   input: RequestInfo | URL,
   init?: RequestInit
@@ -55,7 +83,7 @@ async function externalFetch(
   const started = performance.now();
   try {
     const response = await pluginFetch(input, {
-      ...init,
+      ...dropOriginForEcoledirecte(input, init),
       maxRedirections: redirect === "manual" ? 0 : undefined,
     });
     logRequest({
