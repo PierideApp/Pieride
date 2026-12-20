@@ -30,6 +30,20 @@ const isEcoledirecteUrl = (url: URL) =>
   (url.hostname === "ecoledirecte.com" ||
     url.hostname.endsWith(".ecoledirecte.com"));
 
+/**
+ * Extrait l'id de l'espace de travail d'un chemin UNC ÉcoleDirecte
+ * (`\\SERVEUR\cloud\<étab>\W\<id>\...`, ou sa forme courte
+ * `\\SERVEUR\W\<id>\...`) : le serveur ne sert un fichier d'espace de
+ * travail que si la requête nomme son espace (`idEntity` + `typeEntity`,
+ * voir Mathr81/ecole-directe-mcp, vérifié sur l'API live). Retourne `null`
+ * si l'id n'est pas un chemin d'espace de travail — le cloud personnel (E)
+ * et les autres formes gardent alors le comportement v3.
+ */
+function workspaceOf(fileId: string): number | null {
+  const match = /^\\\\[^\\]+\\(?:cloud\\[^\\]+\\)?W\\(\d+)\\/.exec(fileId);
+  return match ? Number(match[1]) : null;
+}
+
 export interface EcoledirecteFileDownload {
   id: string;
   type?: string;
@@ -427,20 +441,33 @@ export class EcoledirecteSession {
     file: EcoledirecteFileDownload
   ): Promise<ReadableStream<Uint8Array> | null> {
     await this.ensureFresh();
-    let url = new URL("/v3/telechargement.awp", API_ORIGIN);
-    url.searchParams.set("verbe", "get");
-    url.searchParams.set("fichierId", file.id);
-    if (file.type) {
-      url.searchParams.set("leTypeDeFichier", file.type);
+    // Le `fichierId` est interpolé BRUT dans la requête, comme le fait le
+    // downloader BlocksDirecte (devoirs, qui marche) : `searchParams` encode
+    // les `\` du chemin UNC en `%5C`, et le serveur ne retrouve alors pas le
+    // fichier. Pas de `v` ici non plus : le téléchargement n'en veut pas
+    // (voir v1 ; les documents administratifs marchent sans). Pour un
+    // fichier d'espace de travail, on renvoie en plus le contexte de
+    // l'espace : `leTypeDeFichier` (remis, la v2 a prouvé qu'il ne suffit
+    // pas seul) et `idEntity`/`typeEntity` dans le corps — sans eux, le
+    // serveur répond 200 avec la page « Aucun fichier disponible au
+    // téléchargement » (Mathr81/ecole-directe-mcp, vérifié sur l'API live).
+    // Les autres paramètres sont des jetons simples sans caractère à encoder.
+    const workspaceId = workspaceOf(file.id);
+    const query = ["verbe=get", `fichierId=${file.id}`];
+    if (workspaceId !== null && file.type) {
+      query.push(`leTypeDeFichier=${file.type}`);
     }
     if (file.archive) {
-      url.searchParams.set("archive", "true");
-      url.searchParams.set("anneeArchive", file.archive);
+      query.push("archive=true", `anneeArchive=${file.archive}`);
     }
-    url.searchParams.set("v", API_VERSION);
+    let url = new URL(`/v3/telechargement.awp?${query.join("&")}`, API_ORIGIN);
     let method: "GET" | "POST" = "POST";
     let body: URLSearchParams | undefined = new URLSearchParams({
-      data: JSON.stringify({ forceDownload: 0 }),
+      data: JSON.stringify(
+        workspaceId !== null
+          ? { forceDownload: 0, idEntity: workspaceId, typeEntity: "W" }
+          : { forceDownload: 0 }
+      ),
     });
     let sendToken = true;
     try {

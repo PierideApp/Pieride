@@ -132,4 +132,216 @@ describe("EcoledirecteSession.getFileStream", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(allowInstance).not.toHaveBeenCalled();
   });
+
+  it("télécharge un fichier d'espace de travail avec le type et le contexte de l'espace", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const session = sessionForDownload();
+    await session.open();
+
+    const stream = await session.getFileStream({
+      id: "\\\\CLOUD08\\cloud\\0921365J\\W\\314\\01- CORRECTION EVAL 1-sept2026-2nde2-SUJETAetB.pdf",
+      type: "CLOUD",
+    });
+
+    expect(stream).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const params = new URL(String(url)).searchParams;
+    expect(params.get("verbe")).toBe("get");
+    expect(params.get("fichierId")).toBe(
+      "\\\\CLOUD08\\cloud\\0921365J\\W\\314\\01- CORRECTION EVAL 1-sept2026-2nde2-SUJETAetB.pdf"
+    );
+    // Le serveur ne sert un fichier d'espace de travail que si la requête
+    // nomme son espace : type CLOUD remis (la v2 a prouvé qu'il ne suffit
+    // pas seul) + idEntity/typeEntity dans le corps (Mathr81, vérifié sur
+    // l'API live). L'id de l'espace (314) vient du chemin UNC lui-même.
+    expect(params.get("leTypeDeFichier")).toBe("CLOUD");
+    expect(params.has("v")).toBe(false);
+    expect(init?.method).toBe("POST");
+    expect(new URLSearchParams(String(init?.body)).get("data")).toBe(
+      JSON.stringify({ forceDownload: 0, idEntity: 314, typeEntity: "W" })
+    );
+    expect(new Headers(init?.headers).get("X-Token")).toBe("token");
+  });
+
+  it("envoie le fichierId brut dans l'URL (antislashs non encodés)", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const session = sessionForDownload();
+    await session.open();
+
+    const stream = await session.getFileStream({
+      id: "\\\\CLOUD08\\cloud\\0921365J\\W\\314\\01- CORRECTION EVAL 1-sept2026-2nde2-SUJETAetB.pdf",
+      type: "CLOUD",
+    });
+
+    expect(stream).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const rawUrl = String(url);
+    // Antislashs du chemin UNC envoyés tels quels, comme BlocksDirecte :
+    // `searchParams` les encoderait en %5C et le serveur ne retrouve alors
+    // pas le fichier (page « Aucun fichier disponible au téléchargement »).
+    expect(rawUrl).toContain("fichierId=\\\\CLOUD08\\cloud\\0921365J");
+    expect(rawUrl).not.toContain("%5C");
+    expect(rawUrl).not.toContain("%5c");
+    expect(rawUrl).toContain("leTypeDeFichier=CLOUD");
+    const params = new URL(rawUrl).searchParams;
+    expect(params.get("verbe")).toBe("get");
+    expect(params.get("fichierId")).toBe(
+      "\\\\CLOUD08\\cloud\\0921365J\\W\\314\\01- CORRECTION EVAL 1-sept2026-2nde2-SUJETAetB.pdf"
+    );
+    expect(params.get("leTypeDeFichier")).toBe("CLOUD");
+    expect(params.has("v")).toBe(false);
+    expect(init?.method).toBe("POST");
+    expect(new URLSearchParams(String(init?.body)).get("data")).toBe(
+      JSON.stringify({ forceDownload: 0, idEntity: 314, typeEntity: "W" })
+    );
+    // Jeton de session renouvelé (result.token du refresh), pas
+    // l'accessToken du compte (celui-ci est sauvegardé dans le secret).
+    expect(new Headers(init?.headers).get("X-Token")).toBe("token");
+  });
+
+  it("envoie un identifiant numérique brut, sans encodage", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const session = sessionForDownload();
+    await session.open();
+
+    const stream = await session.getFileStream({ id: "123" });
+
+    expect(stream).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const rawUrl = String(url);
+    expect(rawUrl).toContain("fichierId=123");
+    expect(rawUrl).not.toContain("%5C");
+    const params = new URL(rawUrl).searchParams;
+    expect(params.get("verbe")).toBe("get");
+    expect(params.get("fichierId")).toBe("123");
+    expect(params.has("v")).toBe(false);
+    expect(init?.method).toBe("POST");
+  });
+
+  it("télécharge un document administratif sans le paramètre v", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const session = sessionForDownload();
+    await session.open();
+
+    const stream = await session.getFileStream({ id: "123" });
+
+    expect(stream).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const params = new URL(String(url)).searchParams;
+    expect(params.get("verbe")).toBe("get");
+    expect(params.get("fichierId")).toBe("123");
+    expect(params.has("leTypeDeFichier")).toBe(false);
+    expect(params.has("v")).toBe(false);
+    expect(init?.method).toBe("POST");
+  });
+
+  it("n'envoie pas le contexte d'espace pour un fichier du cloud personnel (E)", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const session = sessionForDownload();
+    await session.open();
+
+    const stream = await session.getFileStream({
+      id: "\\\\CLOUD08\\cloud\\0921365J\\E\\12345\\dossier\\fichier.pdf",
+      type: "CLOUD",
+    });
+
+    expect(stream).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const params = new URL(String(url)).searchParams;
+    expect(params.get("verbe")).toBe("get");
+    expect(params.has("leTypeDeFichier")).toBe(false);
+    expect(params.has("v")).toBe(false);
+    expect(init?.method).toBe("POST");
+    // Le mécanisme idEntity/typeEntity n'est prouvé que pour les espaces de
+    // travail (W) : le cloud personnel garde le comportement v3.
+    expect(new URLSearchParams(String(init?.body)).get("data")).toBe(
+      JSON.stringify({ forceDownload: 0 })
+    );
+    expect(new Headers(init?.headers).get("X-Token")).toBe("token");
+  });
+
+  it("n'envoie pas le contexte si le chemin UNC n'a pas la forme attendue", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const session = sessionForDownload();
+    await session.open();
+
+    const stream = await session.getFileStream({
+      id: "\\\\SERVEUR\\partage\\fichier.pdf",
+      type: "CLOUD",
+    });
+
+    expect(stream).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const params = new URL(String(url)).searchParams;
+    expect(params.has("leTypeDeFichier")).toBe(false);
+    expect(params.has("v")).toBe(false);
+    expect(init?.method).toBe("POST");
+    expect(new URLSearchParams(String(init?.body)).get("data")).toBe(
+      JSON.stringify({ forceDownload: 0 })
+    );
+  });
+
+  it("extrait l'espace d'un chemin UNC court (sans cloud/étab)", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const session = sessionForDownload();
+    await session.open();
+
+    const stream = await session.getFileStream({
+      id: "\\\\RNE\\W\\123\\Documents\\cours.pdf",
+      type: "CLOUD",
+    });
+
+    expect(stream).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const params = new URL(String(url)).searchParams;
+    expect(params.get("leTypeDeFichier")).toBe("CLOUD");
+    expect(params.has("v")).toBe(false);
+    expect(init?.method).toBe("POST");
+    expect(new URLSearchParams(String(init?.body)).get("data")).toBe(
+      JSON.stringify({ forceDownload: 0, idEntity: 123, typeEntity: "W" })
+    );
+    expect(new Headers(init?.headers).get("X-Token")).toBe("token");
+  });
 });
