@@ -38,6 +38,7 @@ describe("migrate", () => {
       ["0008_periodes_assiduite"],
       ["0009_periode_par_defaut"],
       ["0010_matieres_meme_nom"],
+      ["0011_jours_conges"],
     ]);
   });
 

@@ -3,7 +3,6 @@ import { and, count, eq, inArray, max } from "drizzle-orm";
 import { db } from "@/database";
 import { services, syncState } from "@/database/schema";
 import type { SyncedCapability } from "@/services/account-manager";
-import type { Capability } from "@/services/shared/plugin";
 
 import { Source, useQuery } from "./useQuery";
 
@@ -24,7 +23,7 @@ const serviceSync = new Source<Date | null>("sync");
  */
 export function useAccountSync(
   accountId: string | undefined,
-  capabilities: readonly Capability[]
+  capabilities: readonly SyncedCapability[]
 ) {
   const key = `${accountId}:${capabilities.join()}`;
   return useQuery(accountSync, key, async () => {

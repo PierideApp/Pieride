@@ -20,7 +20,7 @@ import type {
   News,
   ServiceKind,
 } from "@/services/shared/models";
-import type { Capability } from "@/services/shared/plugin";
+import type { SyncCapability } from "@/services/shared/plugin";
 
 const createdAt = () =>
   integer("created_at", { mode: "timestamp_ms" })
@@ -66,7 +66,7 @@ export const syncState = sqliteTable(
   "sync_state",
   {
     serviceId: serviceId(),
-    capability: text("capability").$type<Capability>().notNull(),
+    capability: text("capability").$type<SyncCapability>().notNull(),
     lastSync: integer("last_sync", { mode: "timestamp_ms" }),
     /** Le type d'erreur seulement (`ServiceUnavailable`…), jamais son message. */
     lastError: text("last_error"),
@@ -205,6 +205,22 @@ export const courses = sqliteTable(
     primaryKey({ columns: [t.serviceId, t.id] }),
     index("courses_from").on(t.serviceId, t.from),
   ]
+);
+
+/**
+ * Jours de congés d'un service (ÉcoleDirecte : « CONGÉS ») : des journées sans cours,
+ * pas des cours. Écrits pendant la synchro de l'emploi du temps, lus par les vues
+ * Cours pour la carte vide (« Ce sont les congés. »). Un jour de congés n'apparaît
+ * ni dans l'emploi du temps, ni dans l'Accueil.
+ */
+export const holidayDays = sqliteTable(
+  "holiday_days",
+  {
+    serviceId: serviceId(),
+    /** Minuit, heure locale, du jour de congé. */
+    day: integer("day", { mode: "timestamp_ms" }).notNull(),
+  },
+  t => [primaryKey({ columns: [t.serviceId, t.day] })]
 );
 
 export const homework = sqliteTable(
