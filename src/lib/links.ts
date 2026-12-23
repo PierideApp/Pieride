@@ -1,6 +1,5 @@
-// Liens ouverts dans le navigateur de l'ordinateur (plugin opener). Seuls ces domaines sont
-// autorisés (capabilities/default.json) : en ajouter un demande d'y ajouter son adresse.
-import { openUrl } from "@tauri-apps/plugin-opener";
+// Liens ouverts dans le navigateur de l'ordinateur.
+import { invoke } from "@tauri-apps/api/core";
 
 const REPOSITORY = "https://github.com/PierideApp/Pieride";
 
@@ -13,5 +12,7 @@ export const LINKS = {
   translate: `${REPOSITORY}/tree/main/src/locales`,
   papillon: "https://github.com/PapillonApp/Papillon",
 } as const;
+
+export const openUrl = (url: string) => invoke<void>("open_url", { url });
 
 export const openLink = (link: keyof typeof LINKS) => openUrl(LINKS[link]);
