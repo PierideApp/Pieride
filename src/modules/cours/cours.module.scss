@@ -3,6 +3,7 @@
 // variables posées en ligne : `--hours` (nombre d'heures), `--from` et `--to` (minutes depuis
 // sa première heure), `--column` et `--columns` (cours qui se chevauchent).
 @use "sass:list";
+@use "../../styles/compact" as *;
 @use "../../styles/subject" as *;
 
 .visuallyHidden {
@@ -495,7 +496,7 @@ $status-colors: (
   gap: 28px;
   padding: var(--space-5) var(--space-6);
 
-  @media (max-width: 1100px) {
+  @include compact {
     grid-template-columns: minmax(0, 1fr);
   }
 }
