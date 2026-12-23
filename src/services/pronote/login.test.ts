@@ -1,9 +1,56 @@
-import { describe, expect, it, vi } from "vitest";
+import {
+  AccountKind,
+  BadCredentialsError,
+  finishLoginManually,
+  loginCredentials,
+  loginToken,
+  securityCheckPIN,
+  SecurityError,
+  securitySave,
+  securitySource,
+} from "@blockshub/pawnote-lts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { parseCity, photoOf, splitName, toSchool } from "./login";
+import { AuthenticationError } from "@/services/shared/errors";
 
-vi.mock("@/lib/http", () => ({}));
+import {
+  isSameStudent,
+  loginWithCredentials,
+  loginWithEnt,
+  parseCity,
+  photoOf,
+  splitName,
+  toSchool,
+  WrongPin,
+} from "./login";
+
+vi.mock("@/lib/http", () => ({
+  allowInstance: vi.fn(),
+  fetcher: vi.fn(),
+  pronoteFetcher: vi.fn(),
+}));
 vi.mock("@/lib/image", () => ({}));
+vi.mock("@/lib/devlog", () => ({ devExchange: vi.fn(), devResult: vi.fn() }));
+vi.mock("@blockshub/pawnote-lts", async original => ({
+  ...(await original<typeof import("@blockshub/pawnote-lts")>()),
+  createSessionHandle: vi.fn(() => ({
+    user: {
+      name: "DUPONT Jean",
+      resources: [
+        {
+          establishmentName: "Lycée Exemple",
+          className: "1G2",
+        },
+      ],
+    },
+  })),
+  loginCredentials: vi.fn(),
+  loginToken: vi.fn(),
+  securityCheckPIN: vi.fn(),
+  securitySource: vi.fn(),
+  securitySave: vi.fn(),
+  finishLoginManually: vi.fn(),
+}));
 
 describe("splitName", () => {
   it.each([
@@ -87,4 +134,174 @@ describe("photoOf", () => {
       fetchSpy.mockRestore();
     }
   );
+});
+
+describe("authenticate (loginWithCredentials & loginWithEnt)", () => {
+  const url = "https://0000000a.index-education.net/pronote";
+  const deviceUUID = "device-1";
+
+  const mockLoginCredentials = vi.mocked(loginCredentials);
+  const mockLoginToken = vi.mocked(loginToken);
+  const mockCheckPIN = vi.mocked(securityCheckPIN);
+  const mockSecuritySource = vi.mocked(securitySource);
+  const mockSecuritySave = vi.mocked(securitySave);
+  const mockFinishLogin = vi.mocked(finishLoginManually);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const makeSecurityError = (shouldEnterPIN: boolean) => {
+    const error = Object.create(SecurityError.prototype) as SecurityError;
+    Object.assign(error, {
+      handle: {
+        shouldCustomPassword: false,
+        shouldCustomDoubleAuth: false,
+        shouldEnterPIN,
+        context: {
+          authentication: { auth: 1 },
+          identity: { id: 1 },
+          initialUsername: "jdupont",
+        },
+      },
+    });
+    return error;
+  };
+
+  it("connecte par identifiants sans jamais inclure le mot de passe dans le résultat", async () => {
+    mockLoginCredentials.mockResolvedValue({
+      url,
+      username: "jdupont",
+      token: "jeton-1",
+      kind: AccountKind.STUDENT,
+      navigatorIdentifier: "nav-1",
+    });
+
+    const result = await loginWithCredentials(
+      url,
+      "jdupont",
+      "mot-de-passe-secret",
+      deviceUUID
+    );
+
+    expect(result.kind).toBe("done");
+    if (result.kind !== "done") {
+      return;
+    }
+    expect(result.login.secret).toEqual({
+      url,
+      username: "jdupont",
+      token: "jeton-1",
+      kind: AccountKind.STUDENT,
+      deviceUUID,
+      navigatorIdentifier: "nav-1",
+    });
+    expect(result.login.secret).not.toHaveProperty("password");
+    expect(JSON.stringify(result.login)).not.toContain("mot-de-passe-secret");
+  });
+
+  it("traduit un mauvais mot de passe en AuthenticationError", async () => {
+    mockLoginCredentials.mockRejectedValue(new BadCredentialsError());
+
+    await expect(
+      loginWithCredentials(url, "jdupont", "mauvais-mdp", deviceUUID)
+    ).rejects.toBeInstanceOf(AuthenticationError);
+  });
+
+  it("gère la demande de code PIN et refuse un mauvais PIN", async () => {
+    mockLoginCredentials.mockRejectedValue(makeSecurityError(true));
+
+    const result = await loginWithCredentials(
+      url,
+      "jdupont",
+      "mot-de-passe-secret",
+      deviceUUID
+    );
+
+    expect(result.kind).toBe("pin");
+    if (result.kind !== "pin") {
+      return;
+    }
+
+    mockCheckPIN.mockResolvedValue(false);
+    await expect(result.finish("0000")).rejects.toBeInstanceOf(WrongPin);
+
+    mockCheckPIN.mockResolvedValue(true);
+    mockFinishLogin.mockResolvedValue({
+      url,
+      username: "jdupont",
+      token: "jeton-pin",
+      kind: AccountKind.STUDENT,
+      navigatorIdentifier: "nav-pin",
+    });
+
+    const login = await result.finish("1234");
+    expect(mockSecuritySource).toHaveBeenCalledTimes(1);
+    expect(mockSecuritySave).toHaveBeenCalledTimes(1);
+    expect(login.secret.token).toBe("jeton-pin");
+    expect(JSON.stringify(login)).not.toContain("mot-de-passe-secret");
+  });
+
+  it("connecte aussi via ENT avec la même logique authenticate", async () => {
+    mockLoginToken.mockResolvedValue({
+      url,
+      username: "jdupont",
+      token: "jeton-ent",
+      kind: AccountKind.STUDENT,
+      navigatorIdentifier: "nav-ent",
+    });
+
+    const result = await loginWithEnt(
+      url,
+      { login: "jdupont", token: "ent-token" },
+      deviceUUID
+    );
+
+    expect(result.kind).toBe("done");
+    if (result.kind !== "done") {
+      return;
+    }
+    expect(result.login.secret.token).toBe("jeton-ent");
+  });
+});
+
+describe("isSameStudent", () => {
+  const url = "https://0000000a.index-education.net/pronote";
+  const login = {
+    secret: {
+      url,
+      username: "Jean.Dupont",
+      token: "jeton",
+      kind: AccountKind.STUDENT,
+      deviceUUID: "device-1",
+    },
+    profile: { firstName: "Jean", lastName: "DUPONT" },
+  };
+
+  it("reconnaît le même élève malgré les différences de casse", () => {
+    const match = isSameStudent(login);
+    expect(
+      match(
+        JSON.stringify({
+          url,
+          username: "jean.dupont",
+          token: "autre-jeton",
+          deviceUUID: "device-2",
+          kind: AccountKind.STUDENT,
+        })
+      )
+    ).toBe(true);
+    expect(
+      match(
+        JSON.stringify({
+          url,
+          username: "autre.eleve",
+          token: "autre-jeton",
+          deviceUUID: "device-2",
+          kind: AccountKind.STUDENT,
+        })
+      )
+    ).toBe(false);
+    expect(match("invalide")).toBe(false);
+  });
 });
