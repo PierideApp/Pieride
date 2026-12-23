@@ -320,9 +320,7 @@ export function ConnectStep({
 
           <div className={pronote.stack}>
             <InfoCard type="info" title={t("onboarding.pronote.safeTitle")}>
-              <p>
-                {t("onboarding.pronote.credentialsInfoText")}
-              </p>
+              <p>{t("onboarding.pronote.credentialsInfoText")}</p>
             </InfoCard>
 
             <TextField
