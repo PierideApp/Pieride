@@ -182,7 +182,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@blockshub/pawnote-lts@1.6.4': a93fa9ef1f9727c5749ab3066c7e9ecfccfd4a00d1704d91972e4c956513bb07
+  '@blockshub/pawnote-lts@1.6.4': 91c74c1aa5e60c432ed2df766f614b95a3c8e9dc47fdeed4ddc7904532584972
 
 importers:
 
@@ -190,7 +190,7 @@ importers:
     dependencies:
       '@blockshub/pawnote-lts':
         specifier: 1.6.4
-        version: 1.6.4(patch_hash=a93fa9ef1f9727c5749ab3066c7e9ecfccfd4a00d1704d91972e4c956513bb07)
+        version: 1.6.4(patch_hash=91c74c1aa5e60c432ed2df766f614b95a3c8e9dc47fdeed4ddc7904532584972)
       '@getpapillon/papicons':
         specifier: ^0.2.3
         version: 0.2.3(react-native@0.88.0(@babel/core@7.29.7(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
@@ -2935,7 +2935,7 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
-  '@blockshub/pawnote-lts@1.6.4(patch_hash=a93fa9ef1f9727c5749ab3066c7e9ecfccfd4a00d1704d91972e4c956513bb07)':
+  '@blockshub/pawnote-lts@1.6.4(patch_hash=91c74c1aa5e60c432ed2df766f614b95a3c8e9dc47fdeed4ddc7904532584972)':
     dependencies:
       '@literate.ink/utilities': 1.0.0-10641118381.1
       html-entities: 2.6.0

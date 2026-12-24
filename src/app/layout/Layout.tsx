@@ -65,16 +65,30 @@ export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
   );
   const current = list.find(account => account.id === currentId) ?? list[0];
   const hiddenModules = useSettingsStore(state => state.hiddenModules);
+  const homeLayout = useSettingsStore(state => state.homeLayout);
+  const memoShown = homeLayout.some(item => item.id === "memo");
   const hidden = current ? hiddenModules[current.id] : undefined;
   const order = useSettingsStore(state =>
     current ? state.moduleOrder[current.id] : undefined
   );
   const autoCollapse = useSettingsStore(state => state.sidebarAutoCollapse);
-  const modules = useMemo(
-    () => visibleModules(capabilitiesOf(current?.kinds ?? []), hidden, order),
-    [current, hidden, order]
+  const currentCapabilities = useMemo(
+    () => capabilitiesOf(current?.kinds ?? []),
+    [current]
   );
-  const synced = useMemo(() => syncedCapabilities(modules), [modules]);
+  const modules = useMemo(
+    () => visibleModules(currentCapabilities, hidden, order),
+    [currentCapabilities, hidden, order]
+  );
+  const synced = useMemo(
+    () => [
+      ...syncedCapabilities(modules),
+      ...(memoShown && currentCapabilities.has("MEMO")
+        ? (["MEMO"] as const)
+        : []),
+    ],
+    [modules, memoShown, currentCapabilities]
+  );
   const sync = useSyncStore(state => state.sync);
   const syncNow = useSyncStore(state => state.syncNow);
   const syncing = useSyncStore(state => state.syncing);
@@ -83,12 +97,20 @@ export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
   // compte qu'on n'ouvre jamais le laisserait expirer. Chacun avec ses modules affichés.
   const targets: SyncTarget[] = (
     current ? [current, ...list.filter(account => account !== current)] : []
-  ).map(account => ({
-    accountId: account.id,
-    capabilities: syncedCapabilities(
-      visibleModules(capabilitiesOf(account.kinds), hiddenModules[account.id])
-    ),
-  }));
+  ).map(account => {
+    const accountCapabilities = capabilitiesOf(account.kinds);
+    return {
+      accountId: account.id,
+      capabilities: [
+        ...syncedCapabilities(
+          visibleModules(accountCapabilities, hiddenModules[account.id])
+        ),
+        ...(memoShown && accountCapabilities.has("MEMO")
+          ? (["MEMO"] as const)
+          : []),
+      ],
+    };
+  });
   // En chaîne, pour que la relecture des comptes après chaque synchro n'en relance pas une.
   const plan = targets
     .map(({ accountId, capabilities }) => `${accountId}:${capabilities.join()}`)

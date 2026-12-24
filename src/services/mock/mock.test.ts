@@ -6,7 +6,7 @@ import { mockPlugin } from ".";
 
 // Lundi 26 octobre 2026 : premier trimestre de l'année 2026-2027.
 const NOW = new Date(2026, 9, 26, 10);
-const { TIMETABLE, HOMEWORK, GRADES, NEWS } = mockPlugin(
+const { TIMETABLE, HOMEWORK, GRADES, NEWS, MEMO } = mockPlugin(
   () => NOW
 ).capabilities;
 
@@ -119,5 +119,10 @@ describe("données fictives", () => {
     await HOMEWORK?.setHomeworkCompletion(first?.id ?? "", !first?.done);
     const [again] = (await HOMEWORK?.getHomeworks(weekStart(NOW))) ?? [];
     expect(again?.done).toBe(!first?.done);
+  });
+
+  it("garde le pense-bête modifié pour la session", async () => {
+    await MEMO?.saveMemo("Rappel maths");
+    expect(await MEMO?.getMemo()).toBe("Rappel maths");
   });
 });

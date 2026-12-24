@@ -1096,3 +1096,87 @@
     cursor: pointer;
   }
 }
+
+// ---------- Pense-bête ----------
+
+.memoInput {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-m);
+  font-family: var(--font-text);
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-text);
+  background: var(--color-bg);
+  resize: none;
+
+  &::placeholder {
+    color: var(--color-text-3);
+  }
+
+  &:focus {
+    border-color: var(--color-accent);
+    outline: none;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+.memoStatus {
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-round);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  color: var(--color-text-2);
+  background: var(--color-bg);
+
+  &[data-state="saved"] {
+    color: var(--color-success);
+    background: var(--color-success-bg);
+  }
+
+  &[data-state="local"] {
+    color: var(--color-warning);
+    background: var(--color-bg);
+  }
+}
+
+.memoDialog {
+  width: min(560px, calc(100vw - 2 * var(--space-6)));
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-l);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: 0 24px 60px var(--color-overlay);
+
+  &::backdrop {
+    background: var(--color-overlay);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+}
+
+.memoDialogBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+
+  .memoInput {
+    min-height: 240px;
+  }
+}
+
+.memoDialogFoot {
+  display: flex;
+  justify-content: flex-end;
+}

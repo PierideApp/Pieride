@@ -4,7 +4,6 @@
 import { Check } from "@getpapillon/papicons";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useLookup } from "@/hooks/useLookup";
 
 import { Button } from "@/components/Button/Button";
 import { Card } from "@/components/Card/Card";
@@ -12,6 +11,7 @@ import { InfoCard } from "@/components/InfoCard/InfoCard";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { Spinner } from "@/components/Spinner/Spinner";
 import { TextField } from "@/components/TextField/TextField";
+import { useLookup } from "@/hooks/useLookup";
 import { syncedCapabilities, visibleModules } from "@/modules/registry";
 import { accountManager } from "@/services";
 import type { SyncedCapability } from "@/services/account-manager";

@@ -56,7 +56,7 @@ export const WidgetWaiting = createContext(false);
 const minutesBetween = (from: Date, to: Date) =>
   Math.round((to.getTime() - from.getTime()) / 60_000);
 
-function WidgetHead({
+export function WidgetHead({
   icon: Icon,
   title,
   children,

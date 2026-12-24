@@ -3,9 +3,11 @@
 import {
   AccountKind,
   createSessionHandle,
+  homepage,
   loginToken,
   news,
   newsDetails,
+  savePenseBete,
   SessionAccessKind,
   type SessionHandle,
 } from "@blockshub/pawnote-lts";
@@ -241,6 +243,34 @@ describe("patch de pawnote", () => {
       content: "<p>Inscriptions le mercredi</p>",
       needToAcknowledge: true,
       acknowledged: false,
+    });
+  });
+
+  it("lit le pense-bête depuis PageAccueil (dataSec.data.penseBete.libelle)", async () => {
+    const { handle } = openSession(RECENT, {
+      dataSec: {
+        data: {
+          penseBete: { libelle: "Méthodes Français :\nRéviser" },
+        },
+      },
+    });
+    await expect(homepage(handle)).resolves.toMatchObject({
+      links: [],
+      penseBete: "Méthodes Français :\nRéviser",
+    });
+  });
+
+  it("envoie le pense-bête avec SaisiePenseBete et l'onglet 7", async () => {
+    const { handle, sent } = openSession(RECENT, {
+      dataSec: { data: {} },
+    });
+    await savePenseBete(handle, "Penser à la calculatrice");
+    expect(sent[0]).toMatchObject({
+      id: "SaisiePenseBete",
+      dataSec: {
+        Signature: { onglet: 7 },
+        data: { penseBete: "Penser à la calculatrice" },
+      },
     });
   });
 });

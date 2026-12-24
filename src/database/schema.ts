@@ -266,3 +266,12 @@ export const downloads = sqliteTable(
   },
   t => [primaryKey({ columns: [t.serviceId, t.key] })]
 );
+
+/** Pense-bête (notes personnelles) du compte sur un service. */
+export const memos = sqliteTable("memos", {
+  serviceId: serviceId().primaryKey(),
+  content: text("content").notNull(),
+  /** Vrai quand une modification locale n'a pas encore été envoyée au service. */
+  dirty: integer("dirty", { mode: "boolean" }).notNull().default(false),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+});

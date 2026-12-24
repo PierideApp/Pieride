@@ -21,6 +21,7 @@ import { useFlip } from "@/hooks/useFlip";
 import { capitalize, useDateFormats } from "@/hooks/useFormats";
 import { currentPeriod, gradesOf, useGrades } from "@/hooks/useGrades";
 import { useHomework } from "@/hooks/useHomework";
+import { useMemoNote } from "@/hooks/useMemoNote";
 import { useNews } from "@/hooks/useNews";
 import { useNow } from "@/hooks/useNow";
 import { useTimetable } from "@/hooks/useTimetable";
@@ -52,6 +53,7 @@ import {
   WidgetSlot,
 } from "./HomeEditor";
 import { type Drop, dropItem, isMini, levelOf, resizeItem } from "./layout";
+import { MemoWidget } from "./MemoWidget";
 import {
   AttendanceWidget,
   AverageWidget,
@@ -68,14 +70,15 @@ const UNDO_DELAY = 6000;
 /** Hauteur des boutons de la fenêtre en haut de la page (layout.module.scss, `.controls`). */
 const CONTROLS_HEIGHT = 40;
 
-/** Le module de chaque widget, masqué avec lui, et ce qu'un service du compte doit fournir. */
-const WIDGETS: Record<HomeWidget, { module: string; requires: Capability }> = {
+/** Le module de chaque widget (s'il en a un), masqué avec lui, et ce qu'un service doit fournir. */
+const WIDGETS: Record<HomeWidget, { module?: string; requires: Capability }> = {
   attendance: { module: "assiduite", requires: "ATTENDANCE" },
   news: { module: "actualites", requires: "NEWS" },
   courses: { module: "cours", requires: "TIMETABLE" },
   average: { module: "notes", requires: "GRADES" },
   tasks: { module: "taches", requires: "HOMEWORK" },
   grades: { module: "notes", requires: "GRADES" },
+  memo: { requires: "MEMO" },
 };
 
 export function AccueilPage() {
@@ -102,9 +105,13 @@ export function AccueilPage() {
 
   const capabilities = capabilitiesOf(account?.kinds ?? []);
   const shownCourses = !hidden?.includes("cours");
-  const provided = (id: HomeWidget) =>
-    capabilities.has(WIDGETS[id].requires) &&
-    !hidden?.includes(WIDGETS[id].module);
+  const provided = (id: HomeWidget) => {
+    const widget = WIDGETS[id];
+    return (
+      capabilities.has(widget.requires) &&
+      (!widget.module || !hidden?.includes(widget.module))
+    );
+  };
   // Un widget masqué ne lit rien, et ne demande rien au service (la semaine suivante).
   const reading = (...ids: HomeWidget[]) =>
     ids.some(provided) ? accountId : undefined;
@@ -117,6 +124,7 @@ export function AccueilPage() {
   const grades = useGrades(reading("average", "grades"));
   const news = useNews(reading("news"));
   const attendance = useAttendance(reading("attendance"));
+  const memo = useMemoNote(reading("memo"));
   const { toggle, error, pending } = useToggleHomework();
 
   const pageRef = useRef<HTMLDivElement>(null);
@@ -252,6 +260,7 @@ export function AccueilPage() {
     average: grades.fetching && periodGrades.length === 0,
     tasks: homework.fetching && tasks.length === 0,
     grades: grades.fetching && periodGrades.length === 0,
+    memo: memo.fetching && memo.status !== "ready",
   };
 
   const widget = (id: HomeWidget, size: WidgetSize): ReactNode => {
@@ -287,6 +296,13 @@ export function AccueilPage() {
         );
       case "grades":
         return <GradesWidget level={level} grades={periodGrades} now={now} />;
+      case "memo":
+        return (
+          <MemoWidget
+            level={level}
+            memo={memo.status === "ready" ? memo.data : null}
+          />
+        );
       default:
         return id satisfies never;
     }

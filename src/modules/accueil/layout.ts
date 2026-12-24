@@ -43,6 +43,12 @@ export const SIZES: Record<
     large: [6, 5],
     full: [12, 5],
   },
+  memo: {
+    mini: [4, 1],
+    compact: [4, 3],
+    normal: [12, 3],
+    large: [12, 5],
+  },
 };
 
 /** Les tailles que propose un widget, de la plus petite à la plus grande. */

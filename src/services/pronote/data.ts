@@ -13,6 +13,7 @@ import {
   GradeKind,
   gradesOverview,
   type GradeValue,
+  homepage,
   news,
   type NewsCategory,
   newsDetails,
@@ -28,6 +29,7 @@ import {
   RateLimitedError,
   type ResourceContent,
   resourcesFromWeek,
+  savePenseBete,
   SessionExpiredError,
   type SessionHandle,
   SuspendedIPError,
@@ -641,6 +643,11 @@ export function capabilities(
         return found ? toAttendance(await notebook(handle, found)) : [];
       }),
   };
+  const memoMethods: CapabilityMethods["MEMO"] = {
+    getMemo: () =>
+      session.run(async handle => (await homepage(handle)).penseBete),
+    saveMemo: content => session.run(handle => savePenseBete(handle, content)),
+  };
   return {
     ...(tabs.includes(TabLocation.News) && { NEWS: newsMethods }),
     ...(tabs.includes(TabLocation.Notebook) && {
@@ -649,5 +656,6 @@ export function capabilities(
     ...(tabs.includes(TabLocation.Timetable) && { TIMETABLE: timetable }),
     ...(tabs.includes(TabLocation.Assignments) && { HOMEWORK: homework }),
     ...(tabs.includes(TabLocation.Grades) && { GRADES: grades }),
+    ...(tabs.includes(TabLocation.Presence) && { MEMO: memoMethods }),
   };
 }
