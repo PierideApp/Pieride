@@ -10,6 +10,7 @@ import {
   downloads,
   grades,
   homework,
+  memos,
   news,
   periods,
   services,
@@ -1106,5 +1107,62 @@ describe("AccountManager", () => {
     open();
     await Promise.all([starting, syncing]);
     expect(connect).toHaveBeenCalledOnce();
+  });
+
+  it("synchronise le pense-bête sans écraser une modification locale en attente", async () => {
+    const getMemo = vi.fn(async () => "Texte distant");
+    const saveMemo = vi.fn(async () => undefined);
+    connect.mockResolvedValueOnce({
+      kind: "pronote",
+      capabilities: { MEMO: { getMemo, saveMemo } },
+    });
+    const { db, manager } = await setup();
+
+    await manager.refresh("camille", "MEMO", NOW);
+    expect(await db.select().from(memos)).toEqual([
+      {
+        serviceId: "pronote-1",
+        content: "Texte distant",
+        dirty: false,
+        updatedAt: NOW,
+      },
+    ]);
+
+    await manager.saveMemoLocal("pronote-1", "Brouillon local", LATER);
+    await manager.refresh("camille", "MEMO", LATER);
+    expect(saveMemo).toHaveBeenCalledExactlyOnceWith("Brouillon local");
+    expect(getMemo).toHaveBeenCalledOnce();
+    expect(await db.select().from(memos)).toEqual([
+      {
+        serviceId: "pronote-1",
+        content: "Brouillon local",
+        dirty: false,
+        updatedAt: LATER,
+      },
+    ]);
+  });
+
+  it("enregistre en local puis garde dirty si l'envoi au service échoue", async () => {
+    const saveMemo = vi.fn(async () => {
+      throw new ServiceUnavailable("hors ligne");
+    });
+    connect.mockResolvedValueOnce({
+      kind: "pronote",
+      capabilities: { MEMO: { getMemo: async () => "", saveMemo } },
+    });
+    const { db, manager } = await setup();
+
+    await manager.saveMemoLocal("pronote-1", "À ne pas perdre", NOW);
+    await expect(
+      manager.pushMemo("pronote-1", "À ne pas perdre")
+    ).rejects.toBeInstanceOf(ServiceUnavailable);
+    expect(await db.select().from(memos)).toEqual([
+      {
+        serviceId: "pronote-1",
+        content: "À ne pas perdre",
+        dirty: true,
+        updatedAt: NOW,
+      },
+    ]);
   });
 });

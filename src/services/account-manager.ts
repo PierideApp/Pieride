@@ -13,6 +13,7 @@ import {
   downloads,
   grades,
   homework,
+  memos,
   news,
   periods,
   services,
@@ -68,6 +69,7 @@ export const SYNCED = [
   "GRADES",
   "NEWS",
   "ATTENDANCE",
+  "MEMO",
 ] as const;
 export type SyncedCapability = (typeof SYNCED)[number];
 
@@ -601,6 +603,44 @@ export class AccountManager {
       .where(and(eq(homework.serviceId, serviceId), eq(homework.id, id)));
   }
 
+  /** Enregistre tout de suite le pense-bête sur le disque, en attente d'envoi au service. */
+  async saveMemoLocal(
+    serviceId: string,
+    content: string,
+    now = new Date()
+  ): Promise<void> {
+    await this.db
+      .insert(memos)
+      .values({ serviceId, content, dirty: true, updatedAt: now })
+      .onConflictDoUpdate({
+        target: memos.serviceId,
+        set: { content, dirty: true, updatedAt: now },
+      });
+  }
+
+  /**
+   * Envoie le pense-bête au service. S'il réussit et que le texte n'a pas changé entre-temps,
+   * la ligne est marquée synchronisée ; sinon elle reste à envoyer sur le disque.
+   */
+  async pushMemo(serviceId: string, content: string): Promise<void> {
+    const [service] = await this.db
+      .select()
+      .from(services)
+      .where(eq(services.id, serviceId));
+    if (!service) {
+      return;
+    }
+    const methods = (await this.plugin(service)).capabilities.MEMO;
+    if (!methods) {
+      throw new UnsupportedService(`${service.kind} ne gère pas le pense-bête`);
+    }
+    await methods.saveMemo(content);
+    await this.db
+      .update(memos)
+      .set({ dirty: false })
+      .where(and(eq(memos.serviceId, serviceId), eq(memos.content, content)));
+  }
+
   private async newsMethods(
     serviceId: string
   ): Promise<CapabilityMethods["NEWS"] | undefined> {
@@ -1090,7 +1130,7 @@ export class AccountManager {
     now: Date,
     found?: FoundFile[]
   ): Promise<Write[] | null> {
-    const { TIMETABLE, HOMEWORK, GRADES, NEWS, ATTENDANCE } =
+    const { TIMETABLE, HOMEWORK, GRADES, NEWS, ATTENDANCE, MEMO } =
       plugin.capabilities;
     switch (capability) {
       case "TIMETABLE":
@@ -1105,6 +1145,8 @@ export class AccountManager {
         return NEWS ? this.news(serviceId, NEWS, found) : null;
       case "ATTENDANCE":
         return ATTENDANCE ? this.attendance(serviceId, ATTENDANCE) : null;
+      case "MEMO":
+        return MEMO ? this.memo(serviceId, MEMO, now) : null;
       default:
         return capability satisfies never;
     }
@@ -1358,6 +1400,49 @@ export class AccountManager {
               .values(periodList.map(period => ({ ...period, serviceId }))),
           ]
         : []),
+    ];
+  }
+
+  /**
+   * Pense-bête : une modification locale pas encore envoyée (`dirty`) part vers le service
+   * au lieu d'être écrasée ; sinon on relit le contenu distant sans écraser une saisie en cours.
+   */
+  private async memo(
+    serviceId: string,
+    methods: CapabilityMethods["MEMO"],
+    now: Date
+  ): Promise<Write[]> {
+    const [existing] = await this.db
+      .select()
+      .from(memos)
+      .where(eq(memos.serviceId, serviceId));
+    if (existing?.dirty) {
+      await methods.saveMemo(existing.content);
+      return [
+        this.db
+          .update(memos)
+          .set({ dirty: false })
+          .where(
+            and(
+              eq(memos.serviceId, serviceId),
+              eq(memos.content, existing.content)
+            )
+          ),
+      ];
+    }
+    const remote = await methods.getMemo();
+    if (remote === undefined) {
+      return [];
+    }
+    return [
+      this.db
+        .insert(memos)
+        .values({ serviceId, content: remote, dirty: false, updatedAt: now })
+        .onConflictDoUpdate({
+          target: memos.serviceId,
+          set: { content: remote, dirty: false, updatedAt: now },
+          setWhere: eq(memos.dirty, false),
+        }),
     ];
   }
 }

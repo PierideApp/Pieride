@@ -446,11 +446,18 @@ export function mockPlugin(now = () => new Date()): SchoolServicePlugin {
   const done = new Map<string, boolean>();
   const read = new Set<string>();
   const acknowledged = new Set<string>();
+  let memo = "Méthodes Français :\nRelire la scène 1 du Malade imaginaire";
 
   return {
     kind: "mock",
     downloadAttachment: async ({ name }) => sampleFile(name),
     capabilities: {
+      MEMO: {
+        getMemo: async () => memo,
+        saveMemo: async content => {
+          memo = content;
+        },
+      },
       NEWS: {
         getNews: async () =>
           NEWS.map(({ days, ...item }, index) => {

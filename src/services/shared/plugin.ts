@@ -48,6 +48,11 @@ export interface CapabilityMethods {
     getAttendancePeriods(): Promise<Period[]>;
     getAttendanceForPeriod(period: Period): Promise<Attendance[]>;
   };
+  /** Pense-bête (notes personnelles) du compte, lu et enregistré sur le service. */
+  MEMO: {
+    getMemo(): Promise<string | undefined>;
+    saveMemo(content: string): Promise<void>;
+  };
   CANTEEN_MENU: {
     getWeeklyCanteenMenu(weekStart: Date): Promise<CanteenMenu[]>;
   };
@@ -98,6 +103,7 @@ export const SERVICE_CAPABILITIES: Record<ServiceKind, readonly Capability[]> =
       "NEWS",
       "ATTENDANCE",
       "CANTEEN_MENU",
+      "MEMO",
     ],
     ecoledirecte: ["TIMETABLE", "HOMEWORK", "GRADES", "NEWS", "ATTENDANCE"],
     skolengo: ["TIMETABLE", "HOMEWORK", "GRADES", "NEWS", "ATTENDANCE"],
@@ -108,7 +114,7 @@ export const SERVICE_CAPABILITIES: Record<ServiceKind, readonly Capability[]> =
     ard: ["CANTEEN_BALANCE", "CANTEEN_HISTORY"],
     izly: ["CANTEEN_BALANCE", "CANTEEN_HISTORY"],
     alise: ["CANTEEN_BALANCE", "CANTEEN_HISTORY"],
-    mock: ["TIMETABLE", "HOMEWORK", "GRADES", "NEWS", "ATTENDANCE"],
+    mock: ["TIMETABLE", "HOMEWORK", "GRADES", "NEWS", "ATTENDANCE", "MEMO"],
   };
 
 /** Nom affiché de chaque service : un nom de marque, le même dans toutes les langues. */
