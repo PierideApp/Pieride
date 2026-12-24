@@ -16,6 +16,7 @@ describe("moveTo", () => {
       "courses",
       "average",
       "tasks",
+      "memo",
     ]);
     expect(moved[0]).toEqual({ id: "grades", size: "normal" });
     expect(ids(moveTo(DEFAULT_HOME_LAYOUT, "attendance", 3))).toEqual([
@@ -25,6 +26,7 @@ describe("moveTo", () => {
       "attendance",
       "tasks",
       "grades",
+      "memo",
     ]);
   });
 
@@ -53,7 +55,15 @@ describe("dropItem", () => {
           target: "courses",
         })
       )
-    ).toEqual(["attendance", "news", "grades", "courses", "average", "tasks"]);
+    ).toEqual([
+      "attendance",
+      "news",
+      "grades",
+      "courses",
+      "average",
+      "tasks",
+      "memo",
+    ]);
     expect(
       ids(
         dropItem(DEFAULT_HOME_LAYOUT, "courses", {
@@ -61,7 +71,15 @@ describe("dropItem", () => {
           target: "tasks",
         })
       )
-    ).toEqual(["attendance", "news", "average", "tasks", "courses", "grades"]);
+    ).toEqual([
+      "attendance",
+      "news",
+      "average",
+      "tasks",
+      "courses",
+      "grades",
+      "memo",
+    ]);
   });
 
   it("en fait une carte en haut, et lui rend sa taille en redescendant", () => {
