@@ -53,6 +53,7 @@ export const HOME_WIDGETS = [
   "average",
   "tasks",
   "grades",
+  "memo",
 ] as const;
 export type HomeWidget = (typeof HOME_WIDGETS)[number];
 
@@ -84,6 +85,7 @@ export const DEFAULT_HOME_LAYOUT: readonly HomeItem[] = [
   { id: "average", size: "normal" },
   { id: "tasks", size: "normal" },
   { id: "grades", size: "normal" },
+  { id: "memo", size: "normal" },
 ];
 
 /** Heures proposées pour le rappel des tâches, la veille du rendu. */
@@ -219,12 +221,36 @@ function migrateLayout(persisted: unknown, version: number): unknown {
 /**
  * Version 3 : fermer la fenêtre garde Piéride dans la barre des tâches, où il continue de
  * renouveler le jeton des services. Le `false` d'avant était presque toujours la valeur par défaut.
+ * Version 4 : ajoute le widget Pense-bête (`memo`) aux dispositions déjà enregistrées.
  */
 function migrateSettings(persisted: unknown, version: number): unknown {
-  const migrated = migrateLayout(persisted, version);
-  return version < 3 && typeof migrated === "object" && migrated !== null
-    ? { ...migrated, closeToTray: true }
-    : migrated;
+  const layoutMigrated = migrateLayout(persisted, version);
+  if (typeof layoutMigrated !== "object" || layoutMigrated === null) {
+    return layoutMigrated;
+  }
+  let migrated: Record<string, unknown> = { ...layoutMigrated };
+  if (version < 3) {
+    migrated = { ...migrated, closeToTray: true };
+  }
+  if (version < 4) {
+    const layout = Array.isArray(migrated.homeLayout)
+      ? migrated.homeLayout
+      : [...DEFAULT_HOME_LAYOUT];
+    const hasMemo = layout.some(
+      (item: unknown) =>
+        typeof item === "object" &&
+        item !== null &&
+        "id" in item &&
+        item.id === "memo"
+    );
+    migrated = {
+      ...migrated,
+      homeLayout: hasMemo
+        ? layout
+        : [...layout, { id: "memo", size: "normal" }],
+    };
+  }
+  return migrated;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -292,7 +318,7 @@ export const useSettingsStore = create<SettingsState>()(
     }),
     {
       name: "pieride-settings",
-      version: 3,
+      version: 4,
       migrate: migrateSettings,
     }
   )
