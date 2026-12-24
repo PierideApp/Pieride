@@ -157,7 +157,15 @@
       "courses": "Cours du jour",
       "average": "Moyenne générale",
       "tasks": "Tâches à faire",
-      "grades": "Nouvelles notes"
+      "grades": "Nouvelles notes",
+      "memo": "Pense-bête"
+    },
+    "memo": {
+      "placeholder": "Garde une idée, un lien, un rappel…",
+      "empty": "Aucune note",
+      "saving": "Enregistrement…",
+      "saved": "Enregistré",
+      "localOnly": "Enregistré en local"
     },
     "remove": "Retirer {{name}}",
     "move": "Déplacer {{name}}",

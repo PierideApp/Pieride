@@ -157,7 +157,15 @@
       "courses": "Today's classes",
       "average": "Overall average",
       "tasks": "To do",
-      "grades": "Recent grades"
+      "grades": "Recent grades",
+      "memo": "Notes to self"
+    },
+    "memo": {
+      "placeholder": "Keep a thought, a link, a reminder…",
+      "empty": "No notes yet",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "localOnly": "Saved locally"
     },
     "remove": "Remove {{name}}",
     "move": "Move {{name}}",
