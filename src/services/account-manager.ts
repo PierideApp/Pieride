@@ -36,6 +36,7 @@ import { deleteSecret, getSecret, setSecret } from "@/lib/keyring";
 import { log } from "@/lib/log";
 import { addDays, schoolYear, weekStart } from "@/lib/week";
 
+import { type Change, changedCourses, newGrades, unseenNews } from "./changes";
 import { ServiceAuth } from "./shared/auth";
 import {
   AuthenticationError,
@@ -129,6 +130,13 @@ interface FoundFile {
   date: Date;
 }
 
+interface Found {
+  files: FoundFile[];
+  changes: Change[];
+}
+
+const nothingFound = (): Found => ({ files: [], changes: [] });
+
 /** `chemin` : `<compte>/<année>/<module>/…/<fichier>`, découpé pour l'affichage. */
 const foldersOf = (path: string) => path.split("/").slice(1, -1);
 
@@ -171,6 +179,7 @@ export class AccountManager {
   private started: Promise<unknown> = Promise.resolve();
   /** Par service : les fichiers apparus à cette synchro (`saveNewAttachments`). */
   private readonly fresh = new Map<string, FoundFile[]>();
+  private readonly changes = new Map<string, Change[]>();
 
   constructor(
     private readonly db: Db,
@@ -426,6 +435,7 @@ export class AccountManager {
     interval = SYNC_INTERVAL
   ): Promise<void> {
     this.fresh.clear();
+    this.changes.clear();
     const errors: unknown[] = [];
     for (const capability of SYNCED.filter(item => wanted.includes(item))) {
       await this.refresh(accountId, capability, now, interval).catch(
@@ -767,6 +777,15 @@ export class AccountManager {
     return [...new Set(rows.map(row => row.path))];
   }
 
+  async takeChanges(accountId: string): Promise<Change[]> {
+    const linked = await this.servicesOf(accountId);
+    return linked.flatMap(({ id }) => {
+      const changes = this.changes.get(id) ?? [];
+      this.changes.delete(id);
+      return changes;
+    });
+  }
+
   /**
    * Télécharge, l'un après l'autre, les fichiers apparus à la dernière synchro du compte
    * (Paramètres > Fonctionnalités), chacun une seule fois : un échec va au journal, il reste
@@ -929,6 +948,14 @@ export class AccountManager {
     return true;
   }
 
+  private keepFound(serviceId: string, { files, changes }: Found): void {
+    this.fresh.set(serviceId, [...(this.fresh.get(serviceId) ?? []), ...files]);
+    this.changes.set(serviceId, [
+      ...(this.changes.get(serviceId) ?? []),
+      ...changes,
+    ]);
+  }
+
   /** `first` : à la première synchro, tout serait nouveau, rien n'est téléchargé. */
   private async refreshService(
     service: ServiceRow,
@@ -937,7 +964,7 @@ export class AccountManager {
     first: boolean
   ): Promise<void> {
     const state = { serviceId: service.id, capability };
-    const found: FoundFile[] | undefined = first ? undefined : [];
+    const found = first ? undefined : nothingFound();
     let writes: Write[] | null;
     try {
       writes = await this.fetch(
@@ -1001,11 +1028,8 @@ export class AccountManager {
         .where(eq(services.id, service.id)),
       ...writes,
     ]);
-    if (found && found.length > 0) {
-      this.fresh.set(service.id, [
-        ...(this.fresh.get(service.id) ?? []),
-        ...found,
-      ]);
+    if (found) {
+      this.keepFound(service.id, found);
     }
   }
 
@@ -1081,14 +1105,14 @@ export class AccountManager {
 
   /**
    * Les écritures à faire, ou `null` si le service ne fournit pas cette capability. `found`
-   * reçoit les fichiers apparus depuis la synchro d'avant.
+   * reçoit les fichiers et les nouveautés apparus depuis la synchro d'avant.
    */
   private async fetch(
     plugin: SchoolServicePlugin,
     serviceId: string,
     capability: SyncedCapability,
     now: Date,
-    found?: FoundFile[]
+    found?: Found
   ): Promise<Write[] | null> {
     const { TIMETABLE, HOMEWORK, GRADES, NEWS, ATTENDANCE } =
       plugin.capabilities;
@@ -1100,7 +1124,7 @@ export class AccountManager {
       case "HOMEWORK":
         return HOMEWORK ? this.homework(serviceId, HOMEWORK, now, found) : null;
       case "GRADES":
-        return GRADES ? this.grades(serviceId, GRADES) : null;
+        return GRADES ? this.grades(serviceId, GRADES, found) : null;
       case "NEWS":
         return NEWS ? this.news(serviceId, NEWS, found) : null;
       case "ATTENDANCE":
@@ -1126,7 +1150,7 @@ export class AccountManager {
     serviceId: string,
     methods: CapabilityMethods["TIMETABLE"],
     now: Date,
-    found?: FoundFile[]
+    found?: Found
   ): Promise<Write[]> {
     const from = weekStart(now);
     const to = addDays(from, 7);
@@ -1143,10 +1167,18 @@ export class AccountManager {
     );
     if (found) {
       const before = await this.db
-        .select({ contents: courses.contents })
+        .select({
+          subject: courses.subject,
+          from: courses.from,
+          status: courses.status,
+          room: courses.room,
+          teacher: courses.teacher,
+          contents: courses.contents,
+        })
         .from(courses)
         .where(week);
-      found.push(
+      found.changes.push(...changedCourses(serviceId, before, list, now));
+      found.files.push(
         ...newFiles(
           before.flatMap(row =>
             (row.contents ?? []).flatMap(content => content.attachments)
@@ -1175,7 +1207,7 @@ export class AccountManager {
     serviceId: string,
     methods: CapabilityMethods["HOMEWORK"],
     now: Date,
-    found?: FoundFile[]
+    found?: Found
   ): Promise<Write[]> {
     const from = weekStart(now);
     const to = addDays(from, 7);
@@ -1194,7 +1226,7 @@ export class AccountManager {
         .select({ attachments: homework.attachments })
         .from(homework)
         .where(week);
-      found.push(
+      found.files.push(
         ...newFiles(
           before.flatMap(row => row.attachments),
           list.flatMap(item =>
@@ -1226,7 +1258,8 @@ export class AccountManager {
 
   private async grades(
     serviceId: string,
-    methods: CapabilityMethods["GRADES"]
+    methods: CapabilityMethods["GRADES"],
+    found?: Found
   ): Promise<Write[]> {
     const periodList = uniqueById(await methods.getGradesPeriods());
     const gradeList = [];
@@ -1234,11 +1267,11 @@ export class AccountManager {
     const periodRows = [];
     // L'un après l'autre : certains services (PRONOTE) numérotent leurs requêtes.
     for (const period of periodList) {
-      const found = await methods.getGradesForPeriod(period);
-      gradeList.push(...found.grades);
+      const report = await methods.getGradesForPeriod(period);
+      gradeList.push(...report.grades);
       // Une matière en double dans un relevé ferait échouer tout l'enregistrement.
       const bySubject = new Map(
-        found.averages.map(average => [average.subjectId, average])
+        report.averages.map(average => [average.subjectId, average])
       );
       averageRows.push(
         ...[...bySubject.values()].map(average => ({
@@ -1250,11 +1283,22 @@ export class AccountManager {
       periodRows.push({
         ...period,
         serviceId,
-        average: found.overall?.student,
-        classAverage: found.overall?.classAverage,
+        average: report.overall?.student,
+        classAverage: report.overall?.classAverage,
       });
     }
     const unique = uniqueById(gradeList);
+    if (found) {
+      const before = await this.db
+        .select({
+          subject: grades.subject,
+          title: grades.title,
+          date: grades.date,
+        })
+        .from(grades)
+        .where(eq(grades.serviceId, serviceId));
+      found.changes.push(...newGrades(serviceId, before, unique));
+    }
     return [
       this.db.delete(grades).where(eq(grades.serviceId, serviceId)),
       this.db
@@ -1284,7 +1328,7 @@ export class AccountManager {
   private async news(
     serviceId: string,
     methods: CapabilityMethods["NEWS"],
-    found?: FoundFile[]
+    found?: Found
   ): Promise<Write[]> {
     const rows = await this.db
       .select()
@@ -1301,7 +1345,8 @@ export class AccountManager {
       ])
     );
     const list = uniqueById(await methods.getNews(known));
-    found?.push(
+    found?.changes.push(...unseenNews(serviceId, known, list));
+    found?.files.push(
       ...newFiles(
         rows.flatMap(row => row.attachments),
         list.flatMap(item =>

@@ -378,6 +378,28 @@ describe("AccountManager", () => {
     expect(stored.map(c => c.from)).toEqual([monday]);
   });
 
+  it("donne une seule fois ce qui a changé, rien à la première synchro", async () => {
+    const { manager } = await setup();
+    const wanted = ["TIMETABLE", "GRADES"] as const;
+    await manager.refreshAll("camille", wanted, NOW);
+    expect(await manager.takeChanges("camille")).toEqual([]);
+
+    timetable = async () => [
+      course("lundi", at(26, 8)),
+      { ...course("autre-id", at(27, 9)), status: "canceled" },
+    ];
+    gradesPeriods = async () => [
+      { id: "t1-bis", name: "Trimestre 1", start: at(1, 0), end: at(30, 0) },
+      { id: "t2", name: "Trimestre 2", start: at(2, 0), end: at(30, 0) },
+    ];
+    await manager.refreshAll("camille", wanted, LATER);
+    expect(await manager.takeChanges("camille")).toMatchObject([
+      { kind: "course", id: "autre-id", canceled: true },
+      { kind: "grade", id: "note-t2", periodId: "t2" },
+    ]);
+    expect(await manager.takeChanges("camille")).toEqual([]);
+  });
+
   it("ne charge que la donnée demandée pour une autre semaine", async () => {
     const { manager } = await setup();
     const fetchTimetable = vi.fn(timetable);
