@@ -34,7 +34,7 @@ import {
 import { allowInstance } from "@/lib/http";
 import { deleteSecret, getSecret, setSecret } from "@/lib/keyring";
 import { log } from "@/lib/log";
-import { addDays, schoolYear, weekStart } from "@/lib/week";
+import { addDays, isWeekend, schoolYear, weekStart } from "@/lib/week";
 
 import { type Change, changedCourses, newGrades, unseenNews } from "./changes";
 import { ServiceAuth } from "./shared/auth";
@@ -86,6 +86,17 @@ export const MANUAL_SYNC_INTERVAL = 5 * 60_000;
 
 /** Les données rangées par semaine : `loadWeek` les charge pour une autre semaine. */
 export type WeeklyCapability = "TIMETABLE" | "HOMEWORK";
+
+const isWeekly = (
+  capability: SyncedCapability
+): capability is WeeklyCapability =>
+  capability === "TIMETABLE" || capability === "HOMEWORK";
+
+const weekKey = (
+  serviceId: string,
+  capability: WeeklyCapability,
+  monday: Date
+) => `${serviceId}:${capability}:${monday.getTime()}`;
 
 type ServiceRow = typeof services.$inferSelect;
 type Write = BatchItem<"sqlite">;
@@ -654,7 +665,7 @@ export class AccountManager {
       );
     const changed = await Promise.all(
       linked.map(service => {
-        const key = `${service.id}:${capability}:${monday.getTime()}`;
+        const key = weekKey(service.id, capability, monday);
         const loading = this.weeks.get(key);
         if (loading) {
           return loading.then(() => false);
@@ -1032,11 +1043,12 @@ export class AccountManager {
   private async loadServiceWeek(
     service: ServiceRow,
     capability: WeeklyCapability,
-    monday: Date
+    monday: Date,
+    found?: Found
   ): Promise<boolean> {
     const plugin = await this.plugin(service);
     const [first, ...rest] =
-      (await this.fetch(plugin, service.id, capability, monday)) ?? [];
+      (await this.fetch(plugin, service.id, capability, monday, found)) ?? [];
     if (!first) {
       return false;
     }
@@ -1054,6 +1066,36 @@ export class AccountManager {
       ...(this.changes.get(id) ?? []),
       ...changes.filter(change => change.kind !== "course" || showsCourses),
     ]);
+  }
+
+  private async refreshNextWeek(
+    service: ServiceRow,
+    capability: WeeklyCapability,
+    now: Date,
+    first: boolean
+  ): Promise<void> {
+    const monday = addDays(weekStart(now), 7);
+    const found = first ? undefined : nothingFound();
+    try {
+      await this.loadServiceWeek(service, capability, monday, found);
+    } catch (error) {
+      if (error instanceof AuthenticationError) {
+        this.plugins.delete(service.id);
+      }
+      log(
+        "warn",
+        "sync",
+        `${service.kind} ${capability} semaine suivante : ${errorKind(error)}`
+      );
+      return;
+    }
+    this.weeks.set(
+      weekKey(service.id, capability, monday),
+      Promise.resolve(true)
+    );
+    if (found) {
+      this.keepFound(service, found);
+    }
   }
 
   /** `first` : à la première synchro, tout serait nouveau, rien n'est téléchargé. */
@@ -1130,6 +1172,9 @@ export class AccountManager {
     ]);
     if (found) {
       this.keepFound(service, found);
+    }
+    if (isWeekend(now) && isWeekly(capability)) {
+      await this.refreshNextWeek(service, capability, now, first);
     }
   }
 
