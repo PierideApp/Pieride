@@ -378,6 +378,44 @@ describe("AccountManager", () => {
     expect(stored.map(c => c.from)).toEqual([monday]);
   });
 
+  it("prend aussi la semaine suivante le week-end, sans la redemander ensuite", async () => {
+    const { db, manager } = await setup();
+    const saturday = at(31, 10);
+    const nextMonday = new Date(2026, 10, 2);
+    const fetchTimetable = vi.fn(async (monday: Date) => [
+      course(`lundi-${monday.getDate()}`, addDays(monday, 1)),
+    ]);
+    timetable = fetchTimetable;
+    await manager.refreshAll("camille", ["TIMETABLE"], NOW);
+    expect(fetchTimetable).toHaveBeenCalledTimes(1);
+
+    await manager.refreshAll("camille", ["TIMETABLE"], saturday);
+    expect(fetchTimetable.mock.calls.slice(1)).toEqual([
+      [at(26, 0)],
+      [nextMonday],
+    ]);
+    expect(await db.select().from(courses)).toHaveLength(2);
+    expect(
+      await manager.loadWeek("camille", nextMonday, "TIMETABLE", saturday)
+    ).toBe(false);
+    expect(fetchTimetable).toHaveBeenCalledTimes(3);
+  });
+
+  it("garde la semaine en cours quand la suivante échoue", async () => {
+    const { db, manager } = await setup();
+    timetable = async monday => {
+      if (monday > at(26, 0)) {
+        throw new ServiceUnavailable("hors de l'année");
+      }
+      return [course("lundi", at(26, 8))];
+    };
+    await manager.refreshAll("camille", ["TIMETABLE"], at(31, 10));
+    expect(await db.select().from(courses)).toHaveLength(1);
+    expect(await db.select().from(syncState)).toMatchObject([
+      { lastSync: at(31, 10), lastError: null },
+    ]);
+  });
+
   it("donne une seule fois ce qui a changé, rien à la première synchro", async () => {
     const { manager } = await setup();
     const wanted = ["TIMETABLE", "GRADES"] as const;
@@ -398,6 +436,23 @@ describe("AccountManager", () => {
       { kind: "grade", id: "note-t2", periodId: "t2" },
     ]);
     expect(await manager.takeChanges("camille")).toEqual([]);
+  });
+
+  it("annonce le dimanche un cours déjà annulé de la semaine suivante", async () => {
+    const { manager } = await setup();
+    const monday = new Date(2026, 10, 2, 9);
+    timetable = async week =>
+      week > at(26, 0)
+        ? [
+            { ...course("annule", monday), status: "canceled" },
+            course("normal", new Date(2026, 10, 2, 10)),
+          ]
+        : [];
+    await manager.refreshAll("camille", ["TIMETABLE"], at(30, 10));
+    await manager.refreshAll("camille", ["TIMETABLE"], new Date(2026, 10, 1));
+    expect(await manager.takeChanges("camille")).toMatchObject([
+      { kind: "course", id: "annule", at: monday.getTime() },
+    ]);
   });
 
   it("ne charge que la donnée demandée pour une autre semaine", async () => {
