@@ -1,24 +1,26 @@
 // Ouvrir, télécharger ou montrer dans l'explorateur une pièce jointe, par l'AccountManager. Un
 // lien, déjà confirmé dans `AttachmentList`, part dans le navigateur.
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useLoaded } from "@/hooks/useLoaded";
 import type { SavedFile } from "@/lib/files";
+import { openUrl } from "@/lib/links";
 import { log } from "@/lib/log";
 import { accountManager } from "@/services";
 import type { Placement } from "@/services/account-manager";
 import type { Attachment } from "@/services/shared/models";
 import { useSyncStore } from "@/stores/sync";
 
-/** Les codes de `attachments.rs` qui ont leur propre message ; le reste : `download`. */
-const ERRORS = new Set([
-  "type_refused",
-  "too_large",
-  "open_failed",
-  "write_failed",
-]);
+/** Les codes de `attachments.rs` qui ont leur propre message. */
+const ERRORS = new Set(["type_refused", "too_large", "write_failed"]);
+
+const messageKey = (code = "") =>
+  code.startsWith("open_")
+    ? "open_failed"
+    : ERRORS.has(code)
+      ? code
+      : "download";
 
 const NONE: ReadonlyMap<string, SavedFile> = new Map();
 
@@ -67,18 +69,14 @@ export function useOpenAttachment(
     );
     setState({
       url,
-      error:
-        message ??
-        t(
-          `attachmentList.errors.${code && ERRORS.has(code) ? code : "download"}`
-        ),
+      error: message ?? t(`attachmentList.errors.${messageKey(code)}`),
     });
   };
 
   const open = (attachment: Attachment) => {
     if (attachment.kind === "link") {
       setState(null);
-      // Seulement http et https (capabilities/default.json) : ni fichier, ni autre app.
+      // Seulement http et https (opener.rs) : ni fichier, ni autre app.
       openUrl(attachment.url).catch((error: unknown) =>
         fail(attachment.url, error, t("attachmentList.errors.link"))
       );

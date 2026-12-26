@@ -1,6 +1,6 @@
 // Pièces jointes des services (commandes Rust de `attachments.rs`). En cas d'échec, la promesse
 // est rejetée avec un code : `type_refused` (programme, script…), `too_large`, `write_failed`,
-// `open_failed`, `not_found` (plus là)… Les chemins sont relatifs au dossier des
+// `open_…`, `not_found` (plus là)… Les chemins sont relatifs au dossier des
 // téléchargements, séparés par des `/`.
 import { invoke } from "@tauri-apps/api/core";
 

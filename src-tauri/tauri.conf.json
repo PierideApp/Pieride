@@ -40,6 +40,11 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "linux": {
+      "deb": {
+        "depends": ["xdg-utils"]
+      }
+    },
     "macOS": {
       "signingIdentity": "-"
     }
