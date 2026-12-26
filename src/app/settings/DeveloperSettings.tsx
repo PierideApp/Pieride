@@ -12,8 +12,11 @@ import { Notice } from "@/components/Notice/Notice";
 import { Section } from "@/components/Section/Section";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { getLog, logText, report, subscribeLog } from "@/lib/log";
+import { syncedCapabilities, visibleModules } from "@/modules/registry";
 import { accountManager } from "@/services";
 import { SYNCED } from "@/services/account-manager";
+import { capabilitiesOf } from "@/services/shared/plugin";
+import { useSettingsStore } from "@/stores/settings";
 import { useSyncStore } from "@/stores/sync";
 
 import type { SettingsSectionProps } from "./Settings";
@@ -25,6 +28,9 @@ function MockData({ account }: SettingsSectionProps) {
   const { syncing, sync, reload } = useSyncStore();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const hidden = useSettingsStore(state =>
+    account ? state.hiddenModules[account.id] : undefined
+  );
 
   if (!account) {
     return <Notice>{t("settings.developer.noAccount")}</Notice>;
@@ -56,6 +62,17 @@ function MockData({ account }: SettingsSectionProps) {
       // Données fictives, sans réseau : tout, même les modules masqués.
       await sync([{ accountId: account.id, capabilities: SYNCED }]);
     });
+  const addNovelty = () =>
+    run(async () => {
+      if (import.meta.env.DEV) {
+        (await import("@/services/mock")).addNovelty();
+      }
+      const modules = visibleModules(capabilitiesOf(account.kinds), hidden);
+      await sync(
+        [{ accountId: account.id, capabilities: syncedCapabilities(modules) }],
+        0
+      );
+    });
   const remove = () =>
     run(async () => {
       await accountManager.unlinkService(serviceId);
@@ -74,6 +91,14 @@ function MockData({ account }: SettingsSectionProps) {
           }
           text={t("settings.developer.mockText")}
         >
+          {attached && (
+            <Button
+              disabled={busy || syncing}
+              onClick={() => void addNovelty()}
+            >
+              {t("settings.developer.novelties")}
+            </Button>
+          )}
           <Button
             disabled={busy || syncing}
             onClick={() => void (attached ? remove() : attach())}
