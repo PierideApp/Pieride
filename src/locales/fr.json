@@ -620,6 +620,7 @@
       "detached": "Pas attachées",
       "attach": "Attacher et remplir",
       "remove": "Retirer",
+      "novelties": "Ajouter des nouveautés",
       "failed": "Ça n'a pas marché : le détail est dans la console de développement.",
       "network": "Réseau",
       "requests": "Requêtes réseau",

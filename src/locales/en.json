@@ -620,6 +620,7 @@
       "detached": "Not attached",
       "attach": "Attach and fill",
       "remove": "Remove",
+      "novelties": "Add new items",
       "failed": "That didn't work: see the developer console for details.",
       "network": "Network",
       "requests": "Network requests",
