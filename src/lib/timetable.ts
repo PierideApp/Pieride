@@ -2,6 +2,8 @@
 // chevauchent côte à côte, pauses entre deux cours. Les heures sont locales, en minutes
 // depuis minuit.
 
+import type { ServiceKind } from "@/services/shared/models";
+
 interface Timed {
   from: Date;
   to: Date;
@@ -10,6 +12,42 @@ interface Timed {
 /** Minutes depuis minuit, heure locale. */
 export function minutesOf(date: Date): number {
   return date.getHours() * 60 + date.getMinutes();
+}
+
+/**
+ * Minutes depuis minuit de la *fin* d'un créneau. Une fin à minuit pile n'est pas 0 h
+ * du jour qui commence, mais 24 h du jour qui finit : un événement découpé par jour
+ * (samedi 14 h → dimanche 0 h) finirait sinon écrasé à un quart d'heure dans la grille
+ * (`placeDay` prend le max avec début + 15 min) et disparaîtrait de la plage horaire.
+ */
+export function minutesOfEnd(from: Date, to: Date): number {
+  return to > from && to.getHours() === 0 && to.getMinutes() === 0
+    ? 24 * 60
+    : minutesOf(to);
+}
+
+/** Un créneau qui finit à minuit pile : il se poursuit le lendemain (découpage par jour). */
+export function endsAtMidnight(from: Date, to: Date): boolean {
+  return minutesOfEnd(from, to) === 24 * 60;
+}
+
+/** Un créneau qui commence à minuit pile : c'est la suite de la veille (découpage par jour). */
+export function startsAtMidnight(date: Date): boolean {
+  return minutesOf(date) === 0;
+}
+
+export function inBanner({
+  from,
+  to,
+  allDay,
+  service,
+}: Timed & { allDay?: boolean; service: ServiceKind }): boolean {
+  return (
+    allDay === true ||
+    (service === "ical" &&
+      to > from &&
+      (startsAtMidnight(from) || endsAtMidnight(from, to)))
+  );
 }
 
 /**
@@ -24,7 +62,10 @@ export function hourRange(
   return items.reduce(
     (range, item) => ({
       first: Math.min(range.first, Math.floor(minutesOf(item.from) / 60)),
-      last: Math.max(range.last, Math.ceil(minutesOf(item.to) / 60)),
+      last: Math.max(
+        range.last,
+        Math.ceil(minutesOfEnd(item.from, item.to) / 60)
+      ),
     }),
     { first, last }
   );
@@ -50,7 +91,11 @@ export function placeDay<T extends Timed>(items: readonly T[]): Placed<T>[] {
       item,
       start: minutesOf(item.from),
       // Au moins un quart d'heure : un cours de durée nulle resterait visible.
-      end: Math.max(minutesOf(item.to), minutesOf(item.from) + 15),
+      // Une fin à minuit vaut 24 h, pas 0 h (voir `minutesOfEnd`).
+      end: Math.max(
+        minutesOfEnd(item.from, item.to),
+        minutesOf(item.from) + 15
+      ),
     }))
     .sort((a, b) => a.start - b.start || b.end - a.end);
 
@@ -94,26 +139,39 @@ const MIN_BREAK = 10;
  * Les cours d'une journée dans l'ordre, avec les pauses entre eux. Une pause d'au moins
  * 45 minutes qui touche la plage 12 h à 14 h est la pause méridienne.
  */
-export function withBreaks<T extends Timed>(
+export function withBreaks<T extends Timed & { service?: ServiceKind }>(
   items: readonly T[]
 ): DayEntry<T>[] {
   const sorted = [...items].sort((a, b) => a.from.getTime() - b.from.getTime());
   const entries: DayEntry<T>[] = [];
   let lastEnd: Date | null = null;
+  let lastStart: Date | null = null;
+  let afterEvent = false;
   for (const item of sorted) {
-    if (lastEnd && minutesOf(item.from) - minutesOf(lastEnd) >= MIN_BREAK) {
-      const start = minutesOf(lastEnd);
-      const end = minutesOf(item.from);
-      entries.push({
-        kind: "break",
-        from: lastEnd,
-        to: item.from,
-        lunch: end - start >= 45 && start < 14 * 60 && end > 12 * 60,
-      });
+    if (lastEnd && lastStart) {
+      // Une fin à minuit vaut 24 h, pas 0 h (voir `minutesOfEnd`) : sinon la pause
+      // après un événement qui finit à minuit serait calculée depuis 0 h.
+      const start = minutesOfEnd(lastStart, lastEnd);
+      if (minutesOf(item.from) - start >= MIN_BREAK) {
+        const end = minutesOf(item.from);
+        entries.push({
+          kind: "break",
+          from: lastEnd,
+          to: item.from,
+          lunch:
+            end - start >= 45 &&
+            start < 14 * 60 &&
+            end > 12 * 60 &&
+            !afterEvent &&
+            item.service !== "ical",
+        });
+      }
     }
     entries.push({ kind: "course", item });
     if (!lastEnd || item.to > lastEnd) {
       lastEnd = item.to;
+      lastStart = item.from;
+      afterEvent = item.service === "ical";
     }
   }
   return entries;

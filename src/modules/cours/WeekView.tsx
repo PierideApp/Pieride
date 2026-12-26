@@ -9,7 +9,14 @@ import { EmptyState } from "@/components/EmptyState/EmptyState";
 import { Spinner } from "@/components/Spinner/Spinner";
 import { useDateFormats } from "@/hooks/useFormats";
 import type { CourseView } from "@/hooks/useTimetable";
-import { hourRange, minutesOf, placeDay, withBreaks } from "@/lib/timetable";
+import { subjectStyle } from "@/lib/subjects";
+import {
+  hourRange,
+  inBanner,
+  minutesOf,
+  placeDay,
+  withBreaks,
+} from "@/lib/timetable";
 import { sameDay } from "@/lib/week";
 import { useSettingsStore } from "@/stores/settings";
 
@@ -43,7 +50,10 @@ export function WeekView({
   const shown = courses.filter(course =>
     days.some(day => sameDay(course.from, day))
   );
-  const range = hourRange(shown);
+  const banner = shown.filter(inBanner);
+  const grid = shown.filter(course => !inBanner(course));
+  const hasBanner = banner.length > 0;
+  const range = hourRange(grid);
   const hours = range.last - range.first;
   const top = (minutes: number) => minutes - range.first * 60;
   const nowTop = top(minutesOf(now));
@@ -70,6 +80,29 @@ export function WeekView({
           </button>
         ))}
       </div>
+      {hasBanner && (
+        <div className={styles.allDay} style={{ "--days": days.length }}>
+          {days.map(day => {
+            const events = banner.filter(event => sameDay(event.from, day));
+            return (
+              <div key={day.getTime()} className={styles.allDayCell}>
+                {events.map(event => (
+                  <button
+                    key={event.id}
+                    type="button"
+                    className={styles.allDayEvent}
+                    style={subjectStyle(event.color)}
+                    title={event.label}
+                    onClick={() => onOpen(event)}
+                  >
+                    <span className={styles.allDayLabel}>{event.label}</span>
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div className={styles.weekBody}>
         <div className={styles.hours} aria-hidden="true">
           {Array.from({ length: hours + 1 }, (_, index) => (
@@ -90,7 +123,7 @@ export function WeekView({
           )}
         </div>
         {days.map(day => {
-          const dayCourses = shown.filter(course => sameDay(course.from, day));
+          const dayCourses = grid.filter(course => sameDay(course.from, day));
           return (
             <ol
               key={day.getTime()}
@@ -153,7 +186,7 @@ export function WeekView({
             </ol>
           );
         })}
-        {shown.length === 0 && (
+        {grid.length === 0 && !hasBanner && (
           <div className={styles.weekEmpty}>
             {waiting ? (
               <Spinner size="large" label={t("app.loading")} fill />

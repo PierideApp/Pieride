@@ -247,6 +247,52 @@ $status-colors: (
   padding: var(--space-3) var(--space-6) var(--space-3);
 }
 
+// Journées entières et événements de plusieurs jours (calendriers iCal) : un bandeau entre les
+// jours et la grille, une colonne par jour, un bouton par événement.
+.allDay {
+  display: grid;
+  grid-template-columns: repeat(var(--days, 7), minmax(0, 1fr));
+  padding-left: var(--gutter);
+  margin-bottom: var(--space-2);
+}
+
+.allDayCell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0 var(--space-1);
+}
+
+.allDayEvent {
+  @include subject-shown;
+  @include tint(0.18);
+
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+  padding: var(--space-1) var(--space-2);
+  border: none;
+  border-radius: var(--radius-s);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-bg);
+  box-shadow: inset 3px 0 0 var(--subject);
+  cursor: pointer;
+}
+
+.allDayLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .weekHead,
 .weekBody {
   display: grid;

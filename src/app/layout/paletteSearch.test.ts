@@ -118,4 +118,28 @@ describe("searchIndex", () => {
       "cahier",
     ]);
   });
+
+  it("trouve un événement iCal activé, par son titre ou son calendrier", () => {
+    const data = index({
+      courses: [
+        course("piscine", {
+          service: "ical",
+          serviceId: "cal-weekend",
+          subject: "Piscine",
+          label: "Piscine",
+          calendarName: "Week-end",
+          from: day(0),
+          to: day(0),
+        }),
+        course("maths", { label: "Mathématiques" }),
+      ],
+    });
+    expect(ids(searchIndex(data, "piscine", now).courses)).toEqual(["piscine"]);
+    expect(ids(searchIndex(data, "week-end", now).courses)).toEqual([
+      "piscine",
+    ]);
+    expect(ids(searchIndex(data, "mathematiques", now).courses)).toEqual([
+      "maths",
+    ]);
+  });
 });

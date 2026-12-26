@@ -8,6 +8,8 @@ Chaque page de la barre latérale est un **module**. Un module s'affiche seuleme
 
 **Masquer un module le désactive pour ce compte.** Ses données ne sont plus demandées au service, son widget quitte l'Accueil (il reviendra à sa place) et ses erreurs de synchro ne comptent plus dans la barre latérale. Ce qui est en base reste : réafficher le module le montre tout de suite, puis relance la synchro. Une donnée lue par deux modules reste synchronisée tant que l'un d'eux est affiché (`syncs` ci-dessous). Si tous les modules d'un service sont masqués, l'app s'y connecte quand même une fois par lancement, sans rien demander : PRONOTE ne renouvelle le jeton qu'à la connexion.
 
+**Masquer un calendrier iCal le fait disparaître partout pour ce compte** (Cours, Accueil, palette de commandes, coup d'œil de la barre des tâches), comme un module masqué : il n'est plus synchronisé, ses données restent en base, et le réafficher le montre tout de suite. Un événement iCal n'est pas un cours : il ne compte pas dans « cours restants » et ne crée pas de matière.
+
 Un **compte** est une personne avec ses services liés : par exemple PRONOTE + TurboSelf pour Camille. La barre latérale change donc quand on change de compte.
 
 ## Les modules
