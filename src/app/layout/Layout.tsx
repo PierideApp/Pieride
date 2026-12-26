@@ -107,8 +107,13 @@ export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
     if (syncing || !plan) {
       return;
     }
-    const timer = setTimeout(() => syncAll(), SYNC_INTERVAL);
-    return () => clearTimeout(timer);
+    const end = Date.now();
+    const timer = setInterval(() => {
+      if (Math.abs(Date.now() - end) >= SYNC_INTERVAL) {
+        syncAll();
+      }
+    }, 60_000);
+    return () => clearInterval(timer);
   }, [syncing, plan]);
   // `Ctrl R`, seule synchro à la demande : au plus toutes les 5 minutes (`syncNow`).
   const syncManually = useCallback(() => {
