@@ -133,7 +133,7 @@ export interface Preferences {
   autoUpdate: boolean;
   /** Installer au lancement la mise à jour trouvée, puis redémarrer (jamais en cours d'usage). */
   autoInstall: boolean;
-  /** Notifications du système, par sujet (M5 : synchro en arrière-plan). */
+  /** Notifications du système, par sujet. */
   notifyGrades: boolean;
   notifyCourses: boolean;
   notifyHomework: boolean;
@@ -150,6 +150,8 @@ export type Toggle = {
   [K in keyof Preferences]: Preferences[K] extends boolean ? K : never;
 }[keyof Preferences];
 
+export type DailyNotice = "homework" | "morning";
+
 interface SettingsState extends Preferences {
   /** Modules masqués de la barre latérale, par compte (`disabledTabsByAccount` de Papillon). */
   hiddenModules: Record<string, string[]>;
@@ -158,6 +160,8 @@ interface SettingsState extends Preferences {
   /** Dernière version dont les nouveautés ont été montrées (WhatsNewDialog). */
   lastSeenVersion: string | null;
   setLastSeenVersion: (version: string) => void;
+  noticeDays: Record<string, Partial<Record<DailyNotice, number>>>;
+  claimNotice: (accountId: string, notice: DailyNotice, day: number) => boolean;
   setPreference: <K extends keyof Preferences>(
     key: K,
     value: Preferences[K]
@@ -229,7 +233,7 @@ function migrateSettings(persisted: unknown, version: number): unknown {
 
 export const useSettingsStore = create<SettingsState>()(
   persist(
-    set => ({
+    (set, get) => ({
       theme: "system",
       language: systemLanguage(),
       accent: "indigo",
@@ -263,6 +267,20 @@ export const useSettingsStore = create<SettingsState>()(
       moduleOrder: {},
       lastSeenVersion: null,
       setLastSeenVersion: version => set({ lastSeenVersion: version }),
+      noticeDays: {},
+      claimNotice: (accountId, notice, day) => {
+        const { noticeDays } = get();
+        if (noticeDays[accountId]?.[notice] === day) {
+          return false;
+        }
+        set({
+          noticeDays: {
+            ...noticeDays,
+            [accountId]: { ...noticeDays[accountId], [notice]: day },
+          },
+        });
+        return true;
+      },
       setPreference: (key, value) => set({ [key]: value }),
       setModuleHidden: (accountId, moduleId, hidden) =>
         set(state => {
@@ -281,12 +299,15 @@ export const useSettingsStore = create<SettingsState>()(
           moduleOrder: { ...state.moduleOrder, [accountId]: order },
         })),
       forgetAccount: accountId =>
-        set(({ hiddenModules, moduleOrder }) => ({
+        set(({ hiddenModules, moduleOrder, noticeDays }) => ({
           hiddenModules: Object.fromEntries(
             Object.entries(hiddenModules).filter(([id]) => id !== accountId)
           ),
           moduleOrder: Object.fromEntries(
             Object.entries(moduleOrder).filter(([id]) => id !== accountId)
+          ),
+          noticeDays: Object.fromEntries(
+            Object.entries(noticeDays).filter(([id]) => id !== accountId)
           ),
         })),
     }),
