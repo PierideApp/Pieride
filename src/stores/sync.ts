@@ -3,8 +3,9 @@
 // hooks de données relisent alors ce qu'ils lisent, et seulement ça (`useQuery`).
 import { create } from "zustand";
 
+import { announce } from "@/app/notices";
 import i18n from "@/lib/i18n";
-import { log } from "@/lib/log";
+import { log, report } from "@/lib/log";
 import { accountManager } from "@/services";
 import { MANUAL_SYNC_INTERVAL } from "@/services/account-manager";
 import type { Capability } from "@/services/shared/plugin";
@@ -134,6 +135,10 @@ export const useSyncStore = create<SyncState>()((set, get) => ({
       }
       // Le premier compte est celui affiché : ses données s'affichent sans attendre les autres.
       set(state => ({ versions: bump(state.versions, TOPICS) }));
+      await accountManager
+        .takeChanges(accountId)
+        .then(changes => announce(accountId, changes))
+        .catch((error: unknown) => report("notify", error));
       // Après l'affichage. Attendu : aucune synchro ne repart pendant les téléchargements, et
       // PRONOTE numérote ses requêtes.
       if (useSettingsStore.getState().autoDownload) {

@@ -52,7 +52,10 @@ export function useFormatDuration() {
 /** Les formats d'heure et de date de la langue choisie. */
 export function useDateFormats() {
   const { i18n } = useTranslation();
-  const locale = i18n.language;
+  return dateFormats(i18n.language);
+}
+
+export function dateFormats(locale: string) {
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "long" });
   return {

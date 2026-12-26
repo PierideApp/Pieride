@@ -33,7 +33,7 @@ async function beforeQuit() {
   await closeLogins();
 }
 
-async function showWindow() {
+export async function showWindow() {
   const window = getCurrentWindow();
   await window.unminimize();
   await window.show();

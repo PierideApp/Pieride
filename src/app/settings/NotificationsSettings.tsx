@@ -1,6 +1,5 @@
 // Notifications (maquette 10-notifications) : un essai tout de suite, et ce dont l'élève veut
-// être averti. Les envois automatiques arrivent avec la synchronisation en arrière-plan (M5),
-// qui lira ces réglages : ils sont déjà enregistrés.
+// être averti (envois : `app/notices.ts`).
 import {
   Bell,
   Calendar,
@@ -122,7 +121,6 @@ export function NotificationsSettings() {
         <Card rows>
           <SwitchRow icon={VolumeNo} setting="quietDuringClasses" />
         </Card>
-        <Tip>{t("settings.notifications.soon")}</Tip>
       </Section>
     </>
   );

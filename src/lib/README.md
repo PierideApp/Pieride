@@ -6,6 +6,7 @@ Les briques techniques partagées :
 - **Trousseau** : identifiants et jetons dans le trousseau du système, via une commande Rust. Jamais dans la base ni dans un store.
 - **Journal** (`log.ts`) : messages et requêtes réseau en mémoire seulement, masqués par `redact` (ni jeton, ni URL complète). Affiché dans Paramètres > Développeur. `report` signale une erreur attrapée de la base ou du système (console et journal).
 - **Devlog** (`devlog.ts`) : sous `pnpm tauri dev` seulement, le détail des requêtes de tous les services dans la console, secrets masqués. Voir [Déboguer un service](../services/README.md#déboguer-un-service).
+- **Notifications** (`notify.ts`) : `notify` envoie une notification du système si elle est autorisée, le texte débarrassé de ses balises (certains bureaux Linux les interprètent). Quoi envoyer : `app/notices.ts`.
 - **Plateforme** (`platform.ts`) : `isMac`, le nom du système et la touche des raccourcis affichée (`⌘` ou `Ctrl`).
 - **Images** (`image.ts`) : photo de profil et fond d'écran choisis par l'utilisateur, redimensionnés ou recadrés en URL `data:` JPEG ; la clarté du haut d'un fond d'écran est mesurée pour le voile du bandeau (avec `luminance` et `shadeFor` de `color.ts`).
 - **Liens** (`links.ts`) : les adresses ouvertes dans le navigateur (plugin opener), toutes déclarées dans `capabilities/`.
