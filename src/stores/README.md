@@ -2,7 +2,7 @@
 
 Les stores [Zustand](https://zustand.docs.pmnd.rs). Enregistrés dans le stockage de la WebView :
 
-- `settings.ts` : thème, couleur d'accentuation, langue, réglages des modules (Fonctionnalités), barre latérale, démarrage, notifications, et modules masqués et ordre des modules de chaque compte.
+- `settings.ts` : thème, couleur d'accentuation, langue, réglages des modules (Fonctionnalités), barre latérale, démarrage, notifications, et pour chaque compte ses modules masqués, leur ordre et le jour du dernier rappel et du dernier résumé.
 - `wallpaper.ts` : fond d'écran de l'accueil (dégradé ou image choisie), à part car l'image pèse quelques centaines de Ko.
 - `accounts.ts` : l'`id` du compte affiché, et les services supprimés dont le secret reste à effacer du trousseau (retenté au démarrage).
 

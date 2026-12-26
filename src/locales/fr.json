@@ -89,6 +89,26 @@
       "body": "Les données de {{name}} ne se mettent plus à jour. Ouvre Piéride pour te reconnecter."
     }
   },
+  "notices": {
+    "named": "{{name}} : {{title}}",
+    "grade": "Nouvelle note en {{subject}}",
+    "grades": "{{count}} nouvelles notes",
+    "courseCanceled": "Cours annulé",
+    "courseChanged": "Cours modifié",
+    "courseAt": "{{subject}}, {{day}} à {{time}}",
+    "coursesCanceled": "{{count}} cours annulés",
+    "coursesChanged": "{{count}} cours modifiés",
+    "coursesMixed": "{{count}} cours annulés ou modifiés",
+    "news": "Nouvelle actualité",
+    "manyNews": "{{count}} nouvelles actualités",
+    "homework_one": "{{count}} tâche à rendre demain",
+    "homework_other": "{{count}} tâches à rendre demain",
+    "morning_one": "{{count}} cours aujourd'hui",
+    "morning_other": "{{count}} cours aujourd'hui",
+    "firstCourse": "Le premier à {{time}}",
+    "dueToday_one": "{{count}} tâche à rendre",
+    "dueToday_other": "{{count}} tâches à rendre"
+  },
   "tray": {
     "open": "Ouvrir Piéride",
     "quit": "Quitter",
@@ -600,6 +620,7 @@
       "detached": "Pas attachées",
       "attach": "Attacher et remplir",
       "remove": "Retirer",
+      "novelties": "Ajouter des nouveautés",
       "failed": "Ça n'a pas marché : le détail est dans la console de développement.",
       "network": "Réseau",
       "requests": "Requêtes réseau",
@@ -698,7 +719,7 @@
       },
       "notifyMorning": {
         "title": "Résumé du matin",
-        "text": "Tes cours et tâches du jour à l'ouverture de session"
+        "text": "Tes cours et tâches du jour, après la première synchronisation"
       },
       "quietDuringClasses": {
         "title": "Silencieux pendant les cours",
@@ -883,8 +904,7 @@
       "macDev": "En mode dev, macOS affiche la notification au nom du Terminal : autorise ses notifications dans Réglages Système > Notifications > Terminal. L'app compilée envoie les siennes sous son propre nom.",
       "for": "M'avertir pour",
       "reminderTime": "Heure du rappel",
-      "quiet": "Discrétion",
-      "soon": "Piéride t'enverra ces notifications dès que la synchronisation en arrière-plan sera prête. Tes choix sont déjà enregistrés."
+      "quiet": "Discrétion"
     },
     "privacy": {
       "nothing": "Piéride n'envoie rien",

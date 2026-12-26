@@ -89,6 +89,26 @@
       "body": "{{name}}'s data is no longer updated. Open Piéride to sign in again."
     }
   },
+  "notices": {
+    "named": "{{name}}: {{title}}",
+    "grade": "New grade in {{subject}}",
+    "grades": "{{count}} new grades",
+    "courseCanceled": "Class canceled",
+    "courseChanged": "Class changed",
+    "courseAt": "{{subject}}, {{day}} at {{time}}",
+    "coursesCanceled": "{{count}} classes canceled",
+    "coursesChanged": "{{count}} classes changed",
+    "coursesMixed": "{{count}} classes canceled or changed",
+    "news": "New announcement",
+    "manyNews": "{{count}} new announcements",
+    "homework_one": "{{count}} task due tomorrow",
+    "homework_other": "{{count}} tasks due tomorrow",
+    "morning_one": "{{count}} class today",
+    "morning_other": "{{count}} classes today",
+    "firstCourse": "The first at {{time}}",
+    "dueToday_one": "{{count}} task due",
+    "dueToday_other": "{{count}} tasks due"
+  },
   "tray": {
     "open": "Open Piéride",
     "quit": "Quit",
@@ -600,6 +620,7 @@
       "detached": "Not attached",
       "attach": "Attach and fill",
       "remove": "Remove",
+      "novelties": "Add new items",
       "failed": "That didn't work: see the developer console for details.",
       "network": "Network",
       "requests": "Network requests",
@@ -698,7 +719,7 @@
       },
       "notifyMorning": {
         "title": "Morning summary",
-        "text": "Your classes and tasks of the day when you log in"
+        "text": "Your classes and tasks of the day, after the first sync"
       },
       "quietDuringClasses": {
         "title": "Quiet during classes",
@@ -883,8 +904,7 @@
       "macDev": "In dev mode, macOS shows the notification as coming from Terminal: allow its notifications in System Settings > Notifications > Terminal. The built app sends them under its own name.",
       "for": "Notify me about",
       "reminderTime": "Reminder time",
-      "quiet": "Quiet",
-      "soon": "Piéride will send these notifications as soon as background sync is ready. Your choices are already saved."
+      "quiet": "Quiet"
     },
     "privacy": {
       "nothing": "Piéride sends nothing",

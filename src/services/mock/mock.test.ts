@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { weekStart } from "@/lib/week";
 
-import { mockPlugin } from ".";
+import { addNovelty, mockPlugin } from ".";
 
 // Lundi 26 octobre 2026 : premier trimestre de l'année 2026-2027.
 const NOW = new Date(2026, 9, 26, 10);
@@ -112,6 +112,26 @@ describe("données fictives", () => {
     offsets.forEach((offset, index) =>
       expect(pdf.startsWith(`${index + 1} 0 obj`, offset)).toBe(true)
     );
+  });
+
+  it("ajoute une note, une actualité et un cours annulé à la demande", async () => {
+    const read = async () => {
+      const [period] = (await GRADES?.getGradesPeriods()) ?? [];
+      const week = (await TIMETABLE?.getWeeklyTimetable(weekStart(NOW))) ?? [];
+      return {
+        grades: period && (await GRADES?.getGradesForPeriod(period))?.grades,
+        news: await NEWS?.getNews(new Map()),
+        canceled: week.filter(
+          course => course.status === "canceled" && course.from > NOW
+        ),
+      };
+    };
+    const before = await read();
+    addNovelty(NOW);
+    const after = await read();
+    expect(after.grades?.length).toBe((before.grades?.length ?? 0) + 1);
+    expect(after.news?.length).toBe((before.news?.length ?? 0) + 1);
+    expect(after.canceled.length).toBe(before.canceled.length + 1);
   });
 
   it("garde un devoir coché pour la session", async () => {

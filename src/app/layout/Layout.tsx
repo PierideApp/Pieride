@@ -18,6 +18,7 @@ import { Page } from "@/components/Page/Page";
 import type { AccountSummary } from "@/hooks/useAccounts";
 import { useAutoUpdate } from "@/hooks/useAutoUpdate";
 import type { Loaded } from "@/hooks/useLoaded";
+import { useNotices } from "@/hooks/useNotices";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { useTrayGlance } from "@/hooks/useTrayGlance";
 import {
@@ -81,14 +82,20 @@ export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
   const currentAccountId = current?.id;
   // Tous les comptes, l'affiché d'abord : PRONOTE ne renouvelle le jeton qu'à la connexion, un
   // compte qu'on n'ouvre jamais le laisserait expirer. Chacun avec ses modules affichés.
-  const targets: SyncTarget[] = (
+  const shown = (
     current ? [current, ...list.filter(account => account !== current)] : []
   ).map(account => ({
-    accountId: account.id,
-    capabilities: syncedCapabilities(
-      visibleModules(capabilitiesOf(account.kinds), hiddenModules[account.id])
+    id: account.id,
+    modules: visibleModules(
+      capabilitiesOf(account.kinds),
+      hiddenModules[account.id]
     ),
   }));
+  const targets: SyncTarget[] = shown.map(account => ({
+    accountId: account.id,
+    capabilities: syncedCapabilities(account.modules),
+  }));
+  useNotices(shown);
   // En chaîne, pour que la relecture des comptes après chaque synchro n'en relance pas une.
   const plan = targets
     .map(({ accountId, capabilities }) => `${accountId}:${capabilities.join()}`)
@@ -107,8 +114,13 @@ export function Layout({ accounts }: { accounts: Loaded<AccountSummary[]> }) {
     if (syncing || !plan) {
       return;
     }
-    const timer = setTimeout(() => syncAll(), SYNC_INTERVAL);
-    return () => clearTimeout(timer);
+    const end = Date.now();
+    const timer = setInterval(() => {
+      if (Math.abs(Date.now() - end) >= SYNC_INTERVAL) {
+        syncAll();
+      }
+    }, 60_000);
+    return () => clearInterval(timer);
   }, [syncing, plan]);
   // `Ctrl R`, seule synchro à la demande : au plus toutes les 5 minutes (`syncNow`).
   const syncManually = useCallback(() => {

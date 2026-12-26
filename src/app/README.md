@@ -3,6 +3,7 @@
 La coquille de l'application.
 
 - `App.tsx` : la racine (thème, routeur). Sans compte, elle affiche le premier lancement à la place du cadre.
+- `notices.ts` : notifications du système. `announce` envoie les nouveautés d'une synchro (regroupées par type, retenues pendant un cours), `checkNotices` vérifie chaque minute le rappel des tâches et le résumé du matin (`useNotices`).
 - `tray.ts` : icône dans la barre des tâches, menu Ouvrir / Quitter traduit par i18next.
 - `layout/` : tout le cadre de la fenêtre, au même endroit.
   - `Layout.tsx` : barre latérale, boutons de la fenêtre, routes des modules visibles.

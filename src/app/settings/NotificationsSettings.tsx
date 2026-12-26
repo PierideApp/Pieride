@@ -1,6 +1,5 @@
 // Notifications (maquette 10-notifications) : un essai tout de suite, et ce dont l'élève veut
-// être averti. Les envois automatiques arrivent avec la synchronisation en arrière-plan (M5),
-// qui lira ces réglages : ils sont déjà enregistrés.
+// être averti (envois : `app/notices.ts`).
 import {
   Bell,
   Calendar,
@@ -14,7 +13,6 @@ import {
 import {
   isPermissionGranted,
   requestPermission,
-  sendNotification,
 } from "@tauri-apps/plugin-notification";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,6 +25,7 @@ import { Select } from "@/components/Select/Select";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
 import { Tip } from "@/components/Tip/Tip";
 import { report } from "@/lib/log";
+import { notify } from "@/lib/notify";
 import { isMac } from "@/lib/platform";
 import { REMINDER_TIMES, useSettingsStore } from "@/stores/settings";
 
@@ -55,10 +54,7 @@ export function NotificationsSettings() {
         setProblem("settings.notifications.denied");
         return;
       }
-      sendNotification({
-        title: "Piéride",
-        body: t("settings.notifications.example"),
-      });
+      await notify("Piéride", t("settings.notifications.example"));
     } catch (error) {
       // Un code d'erreur du système, jamais une donnée.
       report("settings", error);
@@ -125,7 +121,6 @@ export function NotificationsSettings() {
         <Card rows>
           <SwitchRow icon={VolumeNo} setting="quietDuringClasses" />
         </Card>
-        <Tip>{t("settings.notifications.soon")}</Tip>
       </Section>
     </>
   );

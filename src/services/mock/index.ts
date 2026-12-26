@@ -439,6 +439,23 @@ const ATTENDANCE: readonly [
   [8, 9, 5, "delay", undefined, false],
 ];
 
+const novelties: Date[] = [];
+
+export const addNovelty = (now = new Date()) => {
+  novelties.push(at(now, 0));
+};
+
+function cancelUpcoming(list: Course[], now: Date): Course[] {
+  const canceled = new Set(
+    list
+      .filter(course => course.from > now && !course.status)
+      .slice(0, novelties.length)
+  );
+  return list.map(course =>
+    canceled.has(course) ? { ...course, status: "canceled" } : course
+  );
+}
+
 /** Le faux service. `now` sert aux notes : seules celles déjà passées existent. */
 export function mockPlugin(now = () => new Date()): SchoolServicePlugin {
   // Cocher un devoir ou lire une actualité dure le temps de la session, comme une réponse
@@ -452,8 +469,24 @@ export function mockPlugin(now = () => new Date()): SchoolServicePlugin {
     downloadAttachment: async ({ name }) => sampleFile(name),
     capabilities: {
       NEWS: {
-        getNews: async () =>
-          NEWS.map(({ days, ...item }, index) => {
+        getNews: async () => [
+          ...novelties.map((date, index): News => {
+            const id = `mock-news-novelty-${index}`;
+            return {
+              id,
+              kind: "information",
+              title: `Nouveauté ${index + 1}`,
+              author: "Vie scolaire",
+              date,
+              content:
+                "<p>Actualité ajoutée depuis Paramètres > Développeur.</p>",
+              read: read.has(id),
+              needsAcknowledgement: false,
+              acknowledged: false,
+              attachments: [],
+            };
+          }),
+          ...NEWS.map(({ days, ...item }, index) => {
             const id = `mock-news-${index}`;
             return {
               ...item,
@@ -463,6 +496,7 @@ export function mockPlugin(now = () => new Date()): SchoolServicePlugin {
               acknowledged: item.acknowledged || acknowledged.has(id),
             };
           }),
+        ],
         setNewsAsRead: async id => {
           read.add(id);
         },
@@ -490,14 +524,17 @@ export function mockPlugin(now = () => new Date()): SchoolServicePlugin {
       },
       TIMETABLE: {
         getWeeklyTimetable: async weekStart =>
-          WEEK.map(({ day, from, to, subject, ...course }): Course => ({
-            id: `mock-course-${at(weekStart, day, from).getTime()}`,
-            subject,
-            from: at(weekStart, day, from),
-            to: at(weekStart, day, to),
-            ...(isSubject(subject) && SUBJECTS[subject]),
-            ...course,
-          })),
+          cancelUpcoming(
+            WEEK.map(({ day, from, to, subject, ...course }): Course => ({
+              id: `mock-course-${at(weekStart, day, from).getTime()}`,
+              subject,
+              from: at(weekStart, day, from),
+              to: at(weekStart, day, to),
+              ...(isSubject(subject) && SUBJECTS[subject]),
+              ...course,
+            })),
+            now()
+          ),
       },
       HOMEWORK: {
         getHomeworks: async weekStart =>
@@ -516,7 +553,21 @@ export function mockPlugin(now = () => new Date()): SchoolServicePlugin {
       GRADES: {
         getGradesPeriods: async () => trimesters(now()),
         getGradesForPeriod: async period => {
-          const grades = GRADES.map(
+          const added = novelties.map((date, index): Grade => ({
+            id: `mock-grade-novelty-${index}`,
+            subject: "Mathématiques",
+            subjectId: "Mathématiques",
+            periodId: period.id,
+            title: `Nouveauté ${index + 1}`,
+            date,
+            value: 14,
+            outOf: 20,
+            coefficient: 1,
+            classAverage: 12,
+            bonus: false,
+            optional: false,
+          }));
+          const past = GRADES.map(
             (
               [
                 week,
@@ -547,6 +598,12 @@ export function mockPlugin(now = () => new Date()): SchoolServicePlugin {
                 optional: false,
               }) satisfies Grade
           ).filter(grade => grade.date <= now());
+          const grades = [
+            ...past,
+            ...added.filter(
+              ({ date }) => date >= period.start && date <= period.end
+            ),
+          ];
           return { grades, averages: averagesOf(grades) };
         },
       },
