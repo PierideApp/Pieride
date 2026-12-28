@@ -455,8 +455,8 @@
       }
     },
     "since": "{{delta}} depuis le {{date}}",
-    "estimated": "{{method}} (estimée)",
-    "estimatedBy": "Estimée par Piéride",
+    "estimated": "{{method}} (estimé par Piéride)",
+    "estimatedBy": "Estimé par Piéride",
     "fromSchool": "Donnée par ton établissement",
     "stats": {
       "title": "Statistiques",

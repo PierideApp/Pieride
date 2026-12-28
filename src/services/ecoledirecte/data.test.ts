@@ -151,6 +151,102 @@ describe("ÉcoleDirecte GRADES", () => {
     });
   });
 
+  async function overallForReport(report: unknown) {
+    const markData = {
+      periodes: [
+        {
+          idPeriode: "A001",
+          codePeriode: "A001",
+          periode: "1er trimestre",
+          dateDebut: "01/09/2026",
+          dateFin: "31/12/2026",
+          ensembleMatieres: report,
+        },
+      ],
+      notes: [],
+    };
+    const client = {
+      marks: { getMark: async () => markData },
+    } as unknown as Client;
+    const session = {
+      selectedAccount: { modules: [{ code: "NOTES" }] },
+      run: async <T>(request: (value: Client) => Promise<T>) => request(client),
+    } as unknown as EcoledirecteSession;
+    const grades = ecoledirecteCapabilities(session).GRADES;
+    const periods = await grades!.getGradesPeriods();
+    return grades!.getGradesForPeriod(periods[0]!);
+  }
+
+  const twelveSubjects = [
+    { discipline: "HISTOIRE-GEOGRAPHIE", moyenne: "17" },
+    { discipline: "TECHNOLOGIE", moyenne: "17,83" },
+    { discipline: "SCIENCES VIE & TERRE", moyenne: "14,75" },
+    { discipline: "ED.PHYSIQUE & SPORT.", moyenne: "14,50" },
+    { discipline: "FRANCAIS", moyenne: "13,20" },
+    { discipline: "ANGLAIS LV1", moyenne: "12,90" },
+    { discipline: "MATHEMATIQUES", moyenne: "11,40" },
+    { discipline: "ENS. MORAL & CIVIQUE", moyenne: "10" },
+    { discipline: "ARTS PLASTIQUES", moyenne: "15,60" },
+    { discipline: "MUSIQUE", moyenne: "16,10" },
+    { discipline: "PHYSIQUE-CHIMIE", moyenne: "12,30" },
+    { discipline: "VIE DE CLASSE", moyenne: "13,80" },
+  ];
+
+  it("ne retient pas une moyenne générale hors de l'intervalle quand une matière n'a pas de moyenne", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "1",
+      moyenneClasse: "11",
+      disciplines: twelveSubjects.map(subject =>
+        subject.discipline === "VIE DE CLASSE"
+          ? { discipline: subject.discipline }
+          : subject
+      ),
+    });
+    expect(result.averages).toHaveLength(12);
+    expect(result.overall?.classAverage).toBe(11);
+    expect(result.overall?.student).toBeUndefined();
+  });
+
+  it("ne retient pas une moyenne générale hors de l'intervalle quand une matière a un coefficient nul", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "1",
+      moyenneClasse: "11",
+      disciplines: twelveSubjects.map(subject =>
+        subject.discipline === "VIE DE CLASSE"
+          ? { ...subject, coef: "0" }
+          : subject
+      ),
+    });
+    expect(result.overall?.student).toBeUndefined();
+  });
+
+  it("garde une moyenne générale fournie dans l'intervalle des matières", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "14,5",
+      moyenneClasse: "11",
+      disciplines: twelveSubjects,
+    });
+    expect(result.overall?.student).toBe(14.5);
+  });
+
+  it("ne retient rien quand la moyenne générale est absente", async () => {
+    const result = await overallForReport({
+      moyenneClasse: "11",
+      disciplines: twelveSubjects,
+    });
+    expect(result.overall?.classAverage).toBe(11);
+    expect(result.overall?.student).toBeUndefined();
+  });
+
+  it("recalcule la moyenne quand elle est hors de l'intervalle et que toutes les matières sont exploitables", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "1",
+      moyenneClasse: "11",
+      disciplines: twelveSubjects,
+    });
+    expect(result.overall?.student).toBeCloseTo(14.115, 2);
+  });
+
   it("refuse une réponse sans périodes plutôt que de la prendre pour des notes vides", async () => {
     const client = {
       marks: { getMark: async () => ({ notes: undefined }) },
