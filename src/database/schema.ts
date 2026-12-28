@@ -51,6 +51,12 @@ export const services = sqliteTable("services", {
     .references(() => accounts.id, { onDelete: "cascade" }),
   kind: text("kind").$type<ServiceKind>().notNull(),
   instanceUrl: text("instance_url"),
+  /** Nom choisi par l'élève pour un calendrier iCal (issue #58). */
+  name: text("name"),
+  /** Couleur choisie par l'élève pour un calendrier iCal (issue #58). */
+  color: text("color"),
+  /** Calendrier iCal masqué : ses événements disparaissent partout (issue #58). */
+  hidden: integer("hidden", { mode: "boolean" }).notNull().default(false),
   /** Vrai quand le service a refusé les identifiants : il faut se reconnecter. */
   needsLogin: integer("needs_login", { mode: "boolean" })
     .notNull()
@@ -199,6 +205,10 @@ export const courses = sqliteTable(
     teacher: text("teacher"),
     group: text("group"),
     status: text("status").$type<NonNullable<Course["status"]>>(),
+    /** Événement iCal sur une journée entière (issue #58). */
+    allDay: integer("all_day", { mode: "boolean" }).notNull().default(false),
+    /** Description d'un événement iCal (issue #58). */
+    description: text("description"),
     contents: text("contents", { mode: "json" }).$type<CourseContent[]>(),
   },
   t => [

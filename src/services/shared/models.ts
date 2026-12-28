@@ -35,6 +35,12 @@ export interface LinkedService {
   kind: ServiceKind;
   /** Adresse propre au compte (instance PRONOTE, URL iCal…), ouverte au réseau avec `allowInstance`. */
   instanceUrl?: string;
+  /** Nom choisi par l'élève pour un calendrier iCal (`services.name`). */
+  name?: string;
+  /** Couleur choisie par l'élève pour un calendrier iCal (`services.color`). */
+  color?: string;
+  /** Calendrier iCal masqué : ses événements disparaissent partout (`services.hidden`). */
+  hidden?: boolean;
 }
 
 export interface Attachment {
@@ -78,6 +84,10 @@ export interface Course {
   teacher?: string;
   group?: string;
   status?: "canceled" | "edited" | "online" | "evaluated";
+  /** Événement iCal sur une journée entière (`courses.all_day`) : de minuit à minuit. */
+  allDay?: boolean;
+  /** Description d'un événement iCal (`courses.description`). */
+  description?: string;
   /** Le cahier de textes de la séance, quand le service le fournit. */
   contents?: CourseContent[];
 }

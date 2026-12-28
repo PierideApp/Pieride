@@ -8,6 +8,7 @@ import { AccountManager } from "./account-manager";
 export const accountManager = new AccountManager(db, {
   pronote: async (...args) =>
     (await import("./pronote")).connectPronote(...args),
+  ical: async (...args) => (await import("./ical")).connectIcal(...args),
   ...(import.meta.env.DEV
     ? {
         mock: async (...args) => (await import("./mock")).connectMock(...args),

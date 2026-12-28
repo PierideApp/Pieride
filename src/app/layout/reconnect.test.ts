@@ -12,6 +12,7 @@ const service = (
   kind: "pronote",
   needsLogin: false,
   authFailure: null,
+  hidden: false,
   ...patch,
 });
 

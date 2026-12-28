@@ -40,6 +40,7 @@ export function CourseCard({
       data-status={course.status}
       data-selected={selected || undefined}
       aria-pressed={selected}
+      title={course.label}
       onClick={() => onOpen(course)}
     >
       <span className={styles.courseBar} aria-hidden="true" />

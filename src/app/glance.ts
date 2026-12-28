@@ -1,5 +1,7 @@
-// Coup d'œil de la barre des tâches (UX §7) : le cours en cours et le suivant, aujourd'hui,
-// pour le compte affiché. Les cours annulés ne comptent pas.
+// Coup d'œil de la barre des tâches (UX §7) : le cours ou l'événement en cours
+// et le suivant, aujourd'hui, pour le compte affiché. Les cours annulés ne
+// comptent pas. Les événements d'un calendrier activé y apparaissent comme les
+// cours du service scolaire ; un service masqué disparaît partout.
 import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { db } from "@/database";
@@ -40,6 +42,8 @@ export async function glanceCourses(
     .where(
       and(
         eq(services.accountId, accountId),
+        // Un service masqué disparaît partout (issue #58) : cours comme événements.
+        eq(services.hidden, false),
         gt(courses.to, now),
         lt(courses.from, endOfDay),
         or(isNull(courses.status), ne(courses.status, "canceled"))
