@@ -100,6 +100,24 @@ describe("changedCourses", () => {
     ]);
   });
 
+  it("n'annonce qu'une fois un cours annulé dont la salle est retirée", () => {
+    expect(
+      changed(
+        [course("a", at(27, 9), { status: "canceled" })],
+        [course("a", at(27, 9), { status: "canceled", room: undefined })]
+      )
+    ).toEqual([]);
+  });
+
+  it("ne prend pas une évaluation ajoutée pour un cours modifié", () => {
+    expect(
+      changed(
+        [course("a", at(27, 9))],
+        [course("a", at(27, 9), { status: "evaluated" })]
+      )
+    ).toEqual([]);
+  });
+
   it("ignore un cours déjà commencé", () => {
     expect(
       changed(

@@ -37,9 +37,13 @@ const courseKey = ({ subject, from }: StoredCourse) =>
 const courseState = (course: StoredCourse) =>
   JSON.stringify([
     courseKey(course),
-    course.status ?? null,
-    course.room ?? null,
-    course.teacher ?? null,
+    ...(course.status === "canceled"
+      ? ["canceled"]
+      : [
+          course.status === "evaluated" ? null : (course.status ?? null),
+          course.room ?? null,
+          course.teacher ?? null,
+        ]),
   ]);
 
 export function newGrades(
