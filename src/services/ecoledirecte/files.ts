@@ -79,7 +79,8 @@ function attachment(
   key: string,
   source: "cloud" | "document",
   id: string,
-  type?: string
+  type?: string,
+  entity?: { id: number; type: "E" | "W" }
 ): Attachment {
   const url = new URL("/v3/telechargement.awp", API_ORIGIN);
   url.searchParams.set("verbe", "get");
@@ -92,7 +93,15 @@ function attachment(
     name: name || "Document",
     url: url.href,
     key,
-    ref: JSON.stringify({ source, id, type }),
+    ref: JSON.stringify({
+      source,
+      id,
+      type,
+      ...(entity !== undefined && {
+        entityId: entity.id,
+        entityType: entity.type,
+      }),
+    }),
   };
 }
 
@@ -145,7 +154,11 @@ async function cloudFiles(
           `ecoledirecte:${idKey}`,
           "cloud",
           node.id,
-          "CLOUD"
+          "CLOUD",
+          // L'entité est nommée dans la ref : certains identifiants ne
+          // suivent pas la forme UNC dont le téléchargement extrait
+          // l'entité, et le serveur refuse alors le fichier.
+          { id, type }
         ),
         module,
         path: [...(title ? [title] : []), ...parents],

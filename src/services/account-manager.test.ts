@@ -1093,6 +1093,43 @@ describe("AccountManager", () => {
     );
   });
 
+  it("regroupe les dossiers du chemin en un seul pour rester sous la limite", async () => {
+    const { manager } = await setup();
+    const bytes = new Uint8Array([37, 80, 68, 70]);
+    connect.mockImplementationOnce(async () => ({
+      kind: "pronote",
+      capabilities: {},
+      downloadAttachment: async () => bytes,
+    }));
+    const attachment: Attachment = {
+      kind: "file",
+      name: "_methode_exemple_lettre.pdf",
+      url: "https://api.ecoledirecte.com/v3/telechargement.awp?verbe=get",
+      key: "k1",
+    };
+
+    await manager.saveAttachment("pronote-1", attachment, {
+      module: "Espaces de travail",
+      folders: [
+        "Espace de travail Troisième B",
+        "Français stupeur et tremblement",
+        "G1",
+      ],
+      date: at(26, 10),
+    });
+    expect(saveFile).toHaveBeenCalledWith(
+      [
+        "Camille Test",
+        "2026-2027",
+        "Espaces de travail",
+        "Espace de travail Troisième B – Français stupeur et tremblement – G1",
+      ],
+      "_methode_exemple_lettre.pdf",
+      bytes,
+      at(26, 10)
+    );
+  });
+
   it("télécharge les pièces jointes des nouvelles actualités seulement", async () => {
     const { manager } = await setup();
     const file = (name: string): Attachment => ({

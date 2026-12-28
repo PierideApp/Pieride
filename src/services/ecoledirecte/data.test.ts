@@ -151,6 +151,123 @@ describe("ÉcoleDirecte GRADES", () => {
     });
   });
 
+  async function overallForReport(report: unknown) {
+    const markData = {
+      periodes: [
+        {
+          idPeriode: "A001",
+          codePeriode: "A001",
+          periode: "1er trimestre",
+          dateDebut: "01/09/2026",
+          dateFin: "31/12/2026",
+          ensembleMatieres: report,
+        },
+      ],
+      notes: [],
+    };
+    const client = {
+      marks: { getMark: async () => markData },
+    } as unknown as Client;
+    const session = {
+      selectedAccount: { modules: [{ code: "NOTES" }] },
+      run: async <T>(request: (value: Client) => Promise<T>) => request(client),
+    } as unknown as EcoledirecteSession;
+    const grades = ecoledirecteCapabilities(session).GRADES;
+    const periods = await grades!.getGradesPeriods();
+    return grades!.getGradesForPeriod(periods[0]!);
+  }
+
+  const twelveSubjects = [
+    { discipline: "HISTOIRE-GEOGRAPHIE", moyenne: "17" },
+    { discipline: "TECHNOLOGIE", moyenne: "17,83" },
+    { discipline: "SCIENCES VIE & TERRE", moyenne: "14,75" },
+    { discipline: "ED.PHYSIQUE & SPORT.", moyenne: "14,50" },
+    { discipline: "FRANCAIS", moyenne: "13,20" },
+    { discipline: "ANGLAIS LV1", moyenne: "12,90" },
+    { discipline: "MATHEMATIQUES", moyenne: "11,40" },
+    { discipline: "ENS. MORAL & CIVIQUE", moyenne: "10" },
+    { discipline: "ARTS PLASTIQUES", moyenne: "15,60" },
+    { discipline: "MUSIQUE", moyenne: "16,10" },
+    { discipline: "PHYSIQUE-CHIMIE", moyenne: "12,30" },
+    { discipline: "VIE DE CLASSE", moyenne: "13,80" },
+  ];
+
+  it("ne retient pas une moyenne générale hors de l'intervalle quand une matière n'a pas de moyenne", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "1",
+      moyenneClasse: "11",
+      disciplines: twelveSubjects.map(subject =>
+        subject.discipline === "VIE DE CLASSE"
+          ? { discipline: subject.discipline }
+          : subject
+      ),
+    });
+    expect(result.averages).toHaveLength(12);
+    expect(result.overall?.classAverage).toBe(11);
+    expect(result.overall?.student).toBeUndefined();
+  });
+
+  it("ne retient pas une moyenne générale hors de l'intervalle quand une matière a un coefficient nul", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "1",
+      moyenneClasse: "11",
+      disciplines: twelveSubjects.map(subject =>
+        subject.discipline === "VIE DE CLASSE"
+          ? { ...subject, coef: "0" }
+          : subject
+      ),
+    });
+    expect(result.overall?.student).toBeUndefined();
+  });
+
+  it("recalcule la moyenne dès que la valeur déclarée diffère de la moyenne pondérée", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "14,5",
+      moyenneClasse: "11",
+      disciplines: twelveSubjects,
+    });
+    expect(result.overall?.student).toBeCloseTo(14.115, 2);
+  });
+
+  it("garde la valeur déclarée quand elle égale la moyenne pondérée", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "14,115",
+      moyenneClasse: "11",
+      disciplines: twelveSubjects,
+    });
+    expect(result.overall?.student).toBeCloseTo(14.115, 2);
+  });
+
+  it("ne retient rien quand la moyenne générale est absente", async () => {
+    const result = await overallForReport({
+      moyenneClasse: "11",
+      disciplines: twelveSubjects,
+    });
+    expect(result.overall?.classAverage).toBe(11);
+    expect(result.overall?.student).toBeUndefined();
+  });
+
+  it("recalcule la moyenne quand elle est hors de l'intervalle et que toutes les matières sont exploitables", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "1",
+      moyenneClasse: "11",
+      disciplines: twelveSubjects,
+    });
+    expect(result.overall?.student).toBeCloseTo(14.115, 2);
+  });
+
+  it("recalcule la moyenne quand la valeur déclarée est la plus faible matière", async () => {
+    const result = await overallForReport({
+      moyenneGenerale: "5",
+      moyenneClasse: "13",
+      disciplines: [
+        { discipline: "MATHEMATIQUES", moyenne: "8,5", coef: "1" },
+        { discipline: "ESPAGNOL LV2", moyenne: "5", coef: "1" },
+      ],
+    });
+    expect(result.overall?.student).toBeCloseTo(6.75, 2);
+  });
+
   it("refuse une réponse sans périodes plutôt que de la prendre pour des notes vides", async () => {
     const client = {
       marks: { getMark: async () => ({ notes: undefined }) },
@@ -533,6 +650,80 @@ describe("ÉcoleDirecte attachments", () => {
         ref: JSON.stringify({ id: 42, type: "CAHIER_TEXTE" }),
       })
     ).resolves.toEqual(bytes);
+  });
+
+  it("transmet l'entité au téléchargement d'un fichier Cloud", async () => {
+    const bytes = Uint8Array.from([1, 2, 3]);
+    const getFileStream = vi.fn(async () => {
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes);
+          controller.close();
+        },
+      });
+    });
+    const session = {
+      run: async <T>(request: () => Promise<T>) => request(),
+      getFileStream,
+    } as unknown as EcoledirecteSession;
+
+    await expect(
+      downloadEcoledirecteAttachment(session, {
+        kind: "file",
+        name: "cours.pdf",
+        url: "https://api.ecoledirecte.com/v3/telechargement.awp?verbe=get&fichierId=fichier-98765&leTypeDeFichier=CLOUD",
+        ref: JSON.stringify({
+          source: "cloud",
+          id: "fichier-98765",
+          type: "CLOUD",
+          entityId: 314,
+          entityType: "W",
+        }),
+      })
+    ).resolves.toEqual(bytes);
+    expect(getFileStream).toHaveBeenCalledWith({
+      id: "fichier-98765",
+      type: "CLOUD",
+      entityId: 314,
+      entityType: "W",
+    });
+  });
+
+  it("transmet l'entité élève au téléchargement d'un fichier du cloud personnel", async () => {
+    const bytes = Uint8Array.from([1, 2, 3]);
+    const getFileStream = vi.fn(async () => {
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(bytes);
+          controller.close();
+        },
+      });
+    });
+    const session = {
+      run: async <T>(request: () => Promise<T>) => request(),
+      getFileStream,
+    } as unknown as EcoledirecteSession;
+
+    await expect(
+      downloadEcoledirecteAttachment(session, {
+        kind: "file",
+        name: "emploitemps.pdf",
+        url: "https://api.ecoledirecte.com/v3/telechargement.awp?verbe=get&fichierId=emploitemps.pdf&leTypeDeFichier=CLOUD",
+        ref: JSON.stringify({
+          source: "cloud",
+          id: "\\\\CLOUD08\\cloud\\0921365J\\E\\7263\\emploitemps.pdf",
+          type: "CLOUD",
+          entityId: 7263,
+          entityType: "E",
+        }),
+      })
+    ).resolves.toEqual(bytes);
+    expect(getFileStream).toHaveBeenCalledWith({
+      id: "\\\\CLOUD08\\cloud\\0921365J\\E\\7263\\emploitemps.pdf",
+      type: "CLOUD",
+      entityId: 7263,
+      entityType: "E",
+    });
   });
 });
 

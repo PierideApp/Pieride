@@ -946,12 +946,16 @@ export class AccountManager {
       .innerJoin(accounts, eq(accounts.id, services.accountId))
       .where(eq(services.id, serviceId));
     const account = `${owner?.firstName ?? ""} ${owner?.lastName ?? ""}`.trim();
+    // `attachment_save` (Rust) refuse plus de 5 dossiers : les dossiers
+    // du chemin sont regroupés en un seul, le compte, l'année et le
+    // module gardent chacun le leur.
+    const extra = folders ?? (subject ? [subject] : []);
     const path = await saveFile(
       [
         account || serviceId,
         schoolYear(date),
         module,
-        ...(folders ?? (subject ? [subject] : [])),
+        ...(extra.length > 0 ? [extra.join(" – ")] : []),
       ],
       attachment.name,
       bytes,

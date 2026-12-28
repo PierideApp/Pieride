@@ -230,12 +230,21 @@ export function downloadEcoledirecteAttachment(
     (ref.source === "cloud" || ref.source === "document") &&
     typeof ref.id === "string" &&
     ref.id.length > 0 &&
-    (ref.type === undefined || typeof ref.type === "string")
+    (ref.type === undefined || typeof ref.type === "string") &&
+    ((ref.entityId === undefined && ref.entityType === undefined) ||
+      (typeof ref.entityId === "number" &&
+        Number.isSafeInteger(ref.entityId) &&
+        ref.entityId >= 1 &&
+        (ref.entityType === "E" || ref.entityType === "W")))
   ) {
     return session.run(async () => {
       const stream = await session.getFileStream({
         id: ref.id as string,
         ...(typeof ref.type === "string" && { type: ref.type }),
+        ...(typeof ref.entityId === "number" && {
+          entityId: ref.entityId,
+          entityType: ref.entityType as "E" | "W",
+        }),
       });
       const bytes = await streamToBytes(stream, MAX_ATTACHMENT_BYTES);
       if (!bytes) {
@@ -580,32 +589,28 @@ function overallAverage(
     average: parseNumber(subject.moyenne),
     coefficient: parseNumber(subject.coef) ?? 1,
   }));
-  if (
-    averages.some(
-      ({ average, coefficient }) => average === undefined || coefficient <= 0
-    )
-  ) {
+  const usable = averages.filter(
+    ({ average, coefficient }) => average !== undefined && coefficient > 0
+  );
+  if (usable.length === 0) {
     return reported;
   }
-  const values = averages.flatMap(({ average }) =>
-    average === undefined ? [] : [average]
-  );
-  if (
-    reported >= Math.min(...values) - 0.01 &&
-    reported <= Math.max(...values) + 0.01
-  ) {
-    return reported;
-  }
-  const weight = averages.reduce(
-    (sum, subject) => sum + subject.coefficient,
-    0
-  );
-  return (
-    averages.reduce(
+  const weight = usable.reduce((sum, subject) => sum + subject.coefficient, 0);
+  const weighted =
+    usable.reduce(
       (sum, subject) => sum + subject.average! * subject.coefficient,
       0
-    ) / weight
-  );
+    ) / weight;
+  // La moyenne déclarée doit égaler la moyenne pondérée des matières, à
+  // 0,01 près pour les arrondis. Sinon elle ne peut pas venir des mêmes
+  // notes, et c'est la moyenne pondérée qui est retenue.
+  if (Math.abs(reported - weighted) <= 0.01) {
+    return reported;
+  }
+  if (usable.length < averages.length) {
+    return undefined;
+  }
+  return weighted;
 }
 
 function toGrade(grade: MarkPayload, periodId: string): Grade | null {

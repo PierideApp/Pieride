@@ -31,23 +31,27 @@ const isEcoledirecteUrl = (url: URL) =>
     url.hostname.endsWith(".ecoledirecte.com"));
 
 /**
- * Extrait l'id de l'espace de travail d'un chemin UNC ÉcoleDirecte
- * (`\\SERVEUR\cloud\<étab>\W\<id>\...`, ou sa forme courte
- * `\\SERVEUR\W\<id>\...`) : le serveur ne sert un fichier d'espace de
- * travail que si la requête nomme son espace (`idEntity` + `typeEntity`,
- * voir Mathr81/ecole-directe-mcp, vérifié sur l'API live). Retourne `null`
- * si l'id n'est pas un chemin d'espace de travail — le cloud personnel (E)
- * et les autres formes gardent alors le comportement v3.
+ * Extrait l'entité d'un chemin UNC ÉcoleDirecte
+ * (`\\SERVEUR\cloud\<étab>\<E|W>\<id>\...`, ou sa forme courte
+ * `\\SERVEUR\<E|W>\<id>\...`) : le serveur ne sert un fichier que si la
+ * requête nomme son entité (`idEntity` + `typeEntity`, voir
+ * Mathr81/ecole-directe-mcp, vérifié sur l'API live). Retourne `null` si
+ * l'id n'est pas un chemin UNC de ce type.
  */
-function workspaceOf(fileId: string): number | null {
-  const match = /^\\\\[^\\]+\\(?:cloud\\[^\\]+\\)?W\\(\d+)\\/.exec(fileId);
-  return match ? Number(match[1]) : null;
+type FileEntity = { id: number; type: "E" | "W" };
+
+function entityOf(fileId: string): FileEntity | null {
+  const match = /^\\\\[^\\]+\\(?:cloud\\[^\\]+\\)?([EW])\\(\d+)\\/.exec(fileId);
+  return match ? { id: Number(match[2]), type: match[1] as "E" | "W" } : null;
 }
 
 export interface EcoledirecteFileDownload {
   id: string;
   type?: string;
   archive?: string;
+  /** Entité du fichier (élève ou espace de travail), quand elle est connue à la liste. */
+  entityId?: number;
+  entityType?: "E" | "W";
 }
 
 /** Jeton de renouvellement et identifiant du profil, conservés uniquement dans le trousseau. */
@@ -445,16 +449,21 @@ export class EcoledirecteSession {
     // downloader BlocksDirecte (devoirs, qui marche) : `searchParams` encode
     // les `\` du chemin UNC en `%5C`, et le serveur ne retrouve alors pas le
     // fichier. Pas de `v` ici non plus : le téléchargement n'en veut pas
-    // (voir v1 ; les documents administratifs marchent sans). Pour un
-    // fichier d'espace de travail, on renvoie en plus le contexte de
-    // l'espace : `leTypeDeFichier` (remis, la v2 a prouvé qu'il ne suffit
-    // pas seul) et `idEntity`/`typeEntity` dans le corps — sans eux, le
-    // serveur répond 200 avec la page « Aucun fichier disponible au
-    // téléchargement » (Mathr81/ecole-directe-mcp, vérifié sur l'API live).
-    // Les autres paramètres sont des jetons simples sans caractère à encoder.
-    const workspaceId = workspaceOf(file.id);
+    // (voir v1 ; les documents administratifs marchent sans). On renvoie en
+    // plus le contexte de l'entité : `leTypeDeFichier` et
+    // `idEntity`/`typeEntity` dans le corps : sans eux, le serveur répond
+    // 200 avec la page « Aucun fichier disponible au téléchargement »
+    // (Mathr81/ecole-directe-mcp, vérifié sur l'API live). Les autres
+    // paramètres sont des jetons simples sans caractère à encoder.
+    // L'entité fournie prime sur celle extraite du chemin : elle est connue
+    // à la liste, alors que l'identifiant du fichier ne suit pas toujours
+    // la forme UNC attendue.
+    const entity =
+      file.entityId !== undefined && file.entityType !== undefined
+        ? { id: file.entityId, type: file.entityType }
+        : entityOf(file.id);
     const query = ["verbe=get", `fichierId=${file.id}`];
-    if (workspaceId !== null && file.type) {
+    if (entity !== null && file.type) {
       query.push(`leTypeDeFichier=${file.type}`);
     }
     if (file.archive) {
@@ -464,8 +473,8 @@ export class EcoledirecteSession {
     let method: "GET" | "POST" = "POST";
     let body: URLSearchParams | undefined = new URLSearchParams({
       data: JSON.stringify(
-        workspaceId !== null
-          ? { forceDownload: 0, idEntity: workspaceId, typeEntity: "W" }
+        entity !== null
+          ? { forceDownload: 0, idEntity: entity.id, typeEntity: entity.type }
           : { forceDownload: 0 }
       ),
     });

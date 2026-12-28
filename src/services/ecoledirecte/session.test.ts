@@ -157,9 +157,9 @@ describe("EcoledirecteSession.getFileStream", () => {
       "\\\\CLOUD08\\cloud\\0921365J\\W\\314\\01- CORRECTION EVAL 1-sept2026-2nde2-SUJETAetB.pdf"
     );
     // Le serveur ne sert un fichier d'espace de travail que si la requête
-    // nomme son espace : type CLOUD remis (la v2 a prouvé qu'il ne suffit
-    // pas seul) + idEntity/typeEntity dans le corps (Mathr81, vérifié sur
-    // l'API live). L'id de l'espace (314) vient du chemin UNC lui-même.
+    // nomme son entité : type CLOUD + idEntity/typeEntity dans le corps
+    // (Mathr81, vérifié sur l'API live). L'entité (314, W) vient du chemin
+    // UNC lui-même.
     expect(params.get("leTypeDeFichier")).toBe("CLOUD");
     expect(params.has("v")).toBe(false);
     expect(init?.method).toBe("POST");
@@ -259,7 +259,7 @@ describe("EcoledirecteSession.getFileStream", () => {
     expect(init?.method).toBe("POST");
   });
 
-  it("n'envoie pas le contexte d'espace pour un fichier du cloud personnel (E)", async () => {
+  it("envoie le contexte de l'élève pour un fichier du cloud personnel (E)", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(new Uint8Array([37, 80, 68, 70]), {
         headers: { "content-type": "application/pdf" },
@@ -279,13 +279,13 @@ describe("EcoledirecteSession.getFileStream", () => {
     const [url, init] = fetchMock.mock.calls[0]!;
     const params = new URL(String(url)).searchParams;
     expect(params.get("verbe")).toBe("get");
-    expect(params.has("leTypeDeFichier")).toBe(false);
+    expect(params.get("leTypeDeFichier")).toBe("CLOUD");
     expect(params.has("v")).toBe(false);
     expect(init?.method).toBe("POST");
-    // Le mécanisme idEntity/typeEntity n'est prouvé que pour les espaces de
-    // travail (W) : le cloud personnel garde le comportement v3.
+    // Sans le contexte de l'élève, le serveur répond 200 avec la page
+    // « Aucun fichier disponible au téléchargement ».
     expect(new URLSearchParams(String(init?.body)).get("data")).toBe(
-      JSON.stringify({ forceDownload: 0 })
+      JSON.stringify({ forceDownload: 0, idEntity: 12345, typeEntity: "E" })
     );
     expect(new Headers(init?.headers).get("X-Token")).toBe("token");
   });
@@ -317,7 +317,7 @@ describe("EcoledirecteSession.getFileStream", () => {
     );
   });
 
-  it("extrait l'espace d'un chemin UNC court (sans cloud/étab)", async () => {
+  it("extrait l'entité d'un chemin UNC court (sans cloud/étab)", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(new Uint8Array([37, 80, 68, 70]), {
         headers: { "content-type": "application/pdf" },
@@ -343,5 +343,60 @@ describe("EcoledirecteSession.getFileStream", () => {
       JSON.stringify({ forceDownload: 0, idEntity: 123, typeEntity: "W" })
     );
     expect(new Headers(init?.headers).get("X-Token")).toBe("token");
+  });
+
+  it("envoie le contexte de l'entité fournie, même si l'id n'est pas un chemin UNC", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const session = sessionForDownload();
+    await session.open();
+
+    const stream = await session.getFileStream({
+      id: "fichier-98765",
+      type: "CLOUD",
+      entityId: 314,
+      entityType: "W",
+    });
+
+    expect(stream).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    const params = new URL(String(url)).searchParams;
+    expect(params.get("leTypeDeFichier")).toBe("CLOUD");
+    expect(params.has("v")).toBe(false);
+    expect(init?.method).toBe("POST");
+    expect(new URLSearchParams(String(init?.body)).get("data")).toBe(
+      JSON.stringify({ forceDownload: 0, idEntity: 314, typeEntity: "W" })
+    );
+    expect(new Headers(init?.headers).get("X-Token")).toBe("token");
+  });
+
+  it("préfère l'entité fournie à celle extraite du chemin UNC", async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(new Uint8Array([37, 80, 68, 70]), {
+        headers: { "content-type": "application/pdf" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const session = sessionForDownload();
+    await session.open();
+
+    const stream = await session.getFileStream({
+      id: "\\\\RNE\\W\\999\\Documents\\cours.pdf",
+      type: "CLOUD",
+      entityId: 314,
+      entityType: "W",
+    });
+
+    expect(stream).not.toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(new URLSearchParams(String(init?.body)).get("data")).toBe(
+      JSON.stringify({ forceDownload: 0, idEntity: 314, typeEntity: "W" })
+    );
   });
 });
