@@ -38,13 +38,16 @@ const courseState = (course: StoredCourse) =>
   JSON.stringify([
     courseKey(course),
     ...(course.status === "canceled"
-      ? ["canceled"]
-      : [
-          course.status === "evaluated" ? null : (course.status ?? null),
-          course.room ?? null,
-          course.teacher ?? null,
-        ]),
+      ? [course.status]
+      : [course.status ?? null, course.room ?? null, course.teacher ?? null]),
   ]);
+
+const sameStatuses = ({ status }: StoredCourse): StoredCourse["status"][] => {
+  if (status === "canceled") {
+    return [status];
+  }
+  return status === "evaluated" ? [status, null] : [status, "evaluated"];
+};
 
 export function newGrades(
   serviceId: string,
@@ -84,7 +87,11 @@ export function changedCourses(
   now: Date
 ): Change[] {
   const known = new Set(before.map(courseKey));
-  const unchanged = new Set(before.map(courseState));
+  const unchanged = new Set(
+    before.flatMap(course =>
+      sameStatuses(course).map(status => courseState({ ...course, status }))
+    )
+  );
   return after
     .filter(course => {
       if (course.from <= now) {

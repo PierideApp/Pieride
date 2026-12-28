@@ -109,13 +109,27 @@ describe("changedCourses", () => {
     ).toEqual([]);
   });
 
-  it("ne prend pas une évaluation ajoutée pour un cours modifié", () => {
-    expect(
-      changed(
-        [course("a", at(27, 9))],
-        [course("a", at(27, 9), { status: "evaluated" })]
-      )
-    ).toEqual([]);
+  it.each([undefined, "edited", "online"] as const)(
+    "ne prend pas une évaluation ajoutée pour un cours modifié (%s)",
+    status => {
+      const before = [course("a", at(27, 9), { status })];
+      const after = [course("a", at(27, 9), { status: "evaluated" })];
+      expect(changed(before, after)).toEqual([]);
+      expect(
+        changed(
+          before,
+          after.map(item => ({ ...item, room: "C03" }))
+        )
+      ).toHaveLength(1);
+    }
+  );
+
+  it("ne signale pas une évaluation retirée, mais un cours rétabli ou de retour en salle", () => {
+    const from = (status: Course["status"]) =>
+      changed([course("a", at(27, 9), { status })], [course("a", at(27, 9))]);
+    expect(from("evaluated")).toEqual([]);
+    expect(from("canceled")).toHaveLength(1);
+    expect(from("online")).toHaveLength(1);
   });
 
   it("ignore un cours déjà commencé", () => {
