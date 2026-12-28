@@ -47,4 +47,78 @@ describe("glanceCourses", () => {
     const evening = await glanceCourses("a", at(28, 18), db);
     expect(evening).toEqual({ current: undefined, next: undefined });
   });
+
+  it("montre un événement iCal activé, en cours et suivant (issue #58)", async () => {
+    const driver = nodeDriver();
+    await migrate(driver);
+    const db = createDb(driver);
+    await db
+      .insert(accounts)
+      .values({ id: "a", firstName: "Camille", lastName: "Martin" });
+    await db
+      .insert(services)
+      .values({ id: "cal", accountId: "a", kind: "ical", hidden: false });
+    await db.insert(courses).values([
+      {
+        serviceId: "cal",
+        id: "piscine",
+        subject: "Piscine",
+        from: at(28, 10),
+        to: at(28, 11),
+      },
+      {
+        serviceId: "cal",
+        id: "concert",
+        subject: "concert",
+        from: at(28, 14),
+        to: at(28, 15),
+      },
+    ]);
+
+    const glance = await glanceCourses("a", NOW, db);
+    expect(glance.current?.subject).toBe("Piscine");
+    expect(glance.next?.subject).toBe("concert");
+  });
+
+  it("un calendrier ou un service scolaire masqué disparaît du coup d'œil", async () => {
+    const driver = nodeDriver();
+    await migrate(driver);
+    const db = createDb(driver);
+    await db
+      .insert(accounts)
+      .values({ id: "a", firstName: "Camille", lastName: "Martin" });
+    await db.insert(services).values([
+      { id: "s", accountId: "a", kind: "mock", hidden: false },
+      { id: "cal", accountId: "a", kind: "ical", hidden: true },
+      { id: "p", accountId: "a", kind: "pronote", hidden: true },
+    ]);
+    await db.insert(courses).values([
+      {
+        serviceId: "s",
+        id: "maths",
+        subject: "MATHS",
+        from: at(28, 10),
+        to: at(28, 11),
+      },
+      {
+        serviceId: "cal",
+        id: "piscine",
+        subject: "Piscine",
+        from: at(28, 14),
+        to: at(28, 15),
+      },
+      {
+        serviceId: "p",
+        id: "histoire",
+        subject: "Histoire",
+        from: at(28, 15),
+        to: at(28, 16),
+      },
+    ]);
+
+    const glance = await glanceCourses("a", NOW, db);
+    expect(glance.current?.subject).toBe("MATHS");
+    // Ni l'événement du calendrier masqué, ni le cours du service masqué.
+    expect(glance.next).toBeUndefined();
+  });
 });

@@ -11,6 +11,7 @@ declare module "react" {
     "--avatar-size"?: string;
     /** Grille de Cours : nombre d'heures, puis début et fin d'un cours en minutes depuis le haut. */
     "--hours"?: number;
+    "--days"?: number;
     "--from"?: number;
     "--to"?: number;
     /** Colonne d'un cours parmi ceux qui se chevauchent (modules/cours). */

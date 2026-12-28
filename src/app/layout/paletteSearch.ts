@@ -44,6 +44,7 @@ export function searchIndex(
       course =>
         [
           course.label,
+          course.calendarName,
           course.teacher,
           course.room,
           ...(course.contents ?? []).flatMap(content => [

@@ -1,8 +1,8 @@
 // Comptes liés (maquette 02-comptes-lies) : les comptes scolaires, puis les services de
 // cantine et les calendriers liés à chacun. On change de compte, on en supprime un (données
-// et secrets compris), on délie un service, on ajoute un compte.
-// Un compte PRONOTE refusé se reconnecte ici. « Ajouter un calendrier » arrive avec iCal (M4).
-import { AlertTriangle, Plus, User } from "@getpapillon/papicons";
+// et secrets compris), on délie un service, on ajoute un compte ou un calendrier iCal.
+// Un compte PRONOTE refusé se reconnecte ici.
+import { AlertTriangle, Calendar, Plus, User } from "@getpapillon/papicons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,6 +15,8 @@ import { ConfirmDialog } from "@/components/ConfirmDialog/ConfirmDialog";
 import { Section } from "@/components/Section/Section";
 import { SettingRow } from "@/components/SettingRow/SettingRow";
 import type { AccountService, AccountSummary } from "@/hooks/useAccounts";
+import { relativeParts } from "@/hooks/useFormats";
+import { useNow } from "@/hooks/useNow";
 import { report } from "@/lib/log";
 import { accountManager } from "@/services";
 import { SERVICE_GROUPS, SERVICE_NAMES } from "@/services/shared/plugin";
@@ -26,6 +28,8 @@ import {
   type AddAccountStart,
   relinkOf,
 } from "./AddAccountDialog";
+import { AddCalendarDialog } from "./AddCalendarDialog";
+import { ManageCalendarDialog } from "./ManageCalendarDialog";
 import type { SettingsSectionProps } from "./Settings";
 import styles from "./settings.module.scss";
 
@@ -34,12 +38,17 @@ function ServiceList({
   accounts,
   group,
   onUnlink,
+  onManage,
+  onToggleHidden,
 }: {
   accounts: AccountSummary[];
   group: "canteen" | "calendar";
   onUnlink: (service: AccountService, owner: AccountSummary) => void;
+  onManage?: (service: AccountService) => void;
+  onToggleHidden?: (service: AccountService) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const now = useNow();
   const rows = accounts.flatMap(owner =>
     owner.services
       .filter(service => SERVICE_GROUPS[service.kind] === group)
@@ -48,36 +57,91 @@ function ServiceList({
   if (rows.length === 0) {
     return null;
   }
+  const relative = new Intl.RelativeTimeFormat(i18n.language, {
+    numeric: "auto",
+  });
   return (
     <Section title={t(`settings.linked.${group}`)}>
       <Card as="ul" rows>
-        {rows.map(({ service, owner }) => (
-          <SettingRow
-            key={service.id}
-            as="li"
-            title={SERVICE_NAMES[service.kind]}
-            text={
-              service.needsLogin
-                ? t(
-                    service.authFailure === "credential_lost"
-                      ? "settings.linked.credentialLost"
-                      : "settings.linked.needsLogin"
-                  )
-                : `${owner.firstName} ${owner.lastName}`
-            }
-          >
-            <ActionMenu
-              label={t("settings.linked.actions")}
-              actions={[
-                {
-                  label: t("settings.linked.unlink"),
-                  danger: true,
-                  onSelect: () => onUnlink(service, owner),
-                },
-              ]}
-            />
-          </SettingRow>
-        ))}
+        {rows.map(({ service, owner }) => {
+          const isCalendar = group === "calendar";
+          const verified =
+            service.lastSync &&
+            relative.format(
+              ...relativeParts(service.lastSync.getTime() - now.getTime())
+            );
+          return (
+            <SettingRow
+              key={service.id}
+              as="li"
+              media={
+                isCalendar && service.color ? (
+                  <span
+                    className={styles.calendarDot}
+                    style={{ background: service.color }}
+                    aria-hidden="true"
+                  />
+                ) : undefined
+              }
+              title={
+                <>
+                  {isCalendar
+                    ? (service.name ?? SERVICE_NAMES[service.kind])
+                    : SERVICE_NAMES[service.kind]}{" "}
+                  {service.hidden && <Chip>{t("settings.linked.hidden")}</Chip>}
+                </>
+              }
+              text={
+                service.needsLogin
+                  ? t(
+                      service.authFailure === "credential_lost"
+                        ? "settings.linked.credentialLost"
+                        : "settings.linked.needsLogin"
+                    )
+                  : isCalendar
+                    ? service.lastError
+                      ? t("settings.linked.calendarError")
+                      : verified
+                        ? t("settings.linked.calendarVerified", {
+                            time: verified,
+                          })
+                        : t("settings.linked.calendarLink")
+                    : `${owner.firstName} ${owner.lastName}`
+              }
+            >
+              <ActionMenu
+                label={t("settings.linked.actions")}
+                actions={[
+                  ...(isCalendar && onManage
+                    ? [
+                        {
+                          label: t("settings.linked.manage"),
+                          onSelect: () => onManage(service),
+                        },
+                      ]
+                    : []),
+                  ...(isCalendar && onToggleHidden
+                    ? [
+                        {
+                          label: t(
+                            service.hidden
+                              ? "settings.linked.showCalendar"
+                              : "settings.linked.hideCalendar"
+                          ),
+                          onSelect: () => onToggleHidden(service),
+                        },
+                      ]
+                    : []),
+                  {
+                    label: t("settings.linked.unlink"),
+                    danger: true,
+                    onSelect: () => onUnlink(service, owner),
+                  },
+                ]}
+              />
+            </SettingRow>
+          );
+        })}
       </Card>
     </Section>
   );
@@ -91,6 +155,8 @@ export function LinkedAccountsSettings({
   const setCurrent = useAccountStore(state => state.setCurrentAccount);
   const reload = useSyncStore(state => state.reload);
   const [adding, setAdding] = useState<AddAccountStart | null>(null);
+  const [addingCalendar, setAddingCalendar] = useState(false);
+  const [managing, setManaging] = useState<AccountService | null>(null);
   const [removing, setRemoving] = useState<AccountSummary | null>(null);
   const [unlinking, setUnlinking] = useState<{
     service: AccountService;
@@ -205,6 +271,16 @@ export function LinkedAccountsSettings({
           setMessage(null);
           setUnlinking({ service, owner });
         }}
+        onManage={service => setManaging(service)}
+        onToggleHidden={service => {
+          void run(async () => {
+            await accountManager.updateCalendar(service.id, {
+              hidden: !service.hidden,
+            });
+            reload();
+            return null;
+          });
+        }}
       />
 
       {message && (
@@ -224,9 +300,26 @@ export function LinkedAccountsSettings({
         <Button icon={User} onClick={() => setAdding("offline")}>
           {t("settings.linked.addOffline")}
         </Button>
+        <Button
+          icon={Calendar}
+          disabled={!account}
+          onClick={() => setAddingCalendar(true)}
+        >
+          {t("settings.linked.addCalendar")}
+        </Button>
       </div>
 
       <AddAccountDialog start={adding} onClose={() => setAdding(null)} />
+      <AddCalendarDialog
+        open={addingCalendar}
+        accountId={account?.id}
+        onClose={() => setAddingCalendar(false)}
+      />
+      <ManageCalendarDialog
+        key={managing?.id ?? "none"}
+        service={managing}
+        onClose={() => setManaging(null)}
+      />
       <ConfirmDialog
         open={removing !== null}
         title={t("settings.linked.removeTitle", {

@@ -46,7 +46,9 @@ export function weekDays(date: Date, weekend: boolean): Date[] {
   return Array.from({ length: weekend ? 7 : 5 }, (_, i) => addDays(monday, i));
 }
 
-const isWeekend = (date: Date) => date.getDay() === 0 || date.getDay() === 6;
+/** Samedi ou dimanche. */
+export const isWeekend = (date: Date) =>
+  date.getDay() === 0 || date.getDay() === 6;
 
 /** Le jour d'après (`1`) ou d'avant (`-1`), en sautant le samedi et le dimanche s'ils sont masqués. */
 export function shiftDay(date: Date, step: 1 | -1, weekend: boolean): Date {
