@@ -11,7 +11,6 @@ import {
   subjects,
   syncState,
 } from "@/database/schema";
-import i18n from "@/lib/i18n";
 import { notify } from "@/lib/notify";
 import type { Change } from "@/services/changes";
 import { useSettingsStore } from "@/stores/settings";
@@ -95,8 +94,8 @@ async function setup() {
 
 beforeEach(async () => {
   vi.mocked(notify).mockClear();
-  await i18n.changeLanguage("fr");
   useSettingsStore.setState({
+    language: "fr",
     notifyGrades: true,
     notifyCourses: true,
     notifyNews: true,
@@ -261,6 +260,12 @@ describe("résumé du matin", () => {
 
     await db.update(syncState).set({ lastSync: at(26, 7) });
     await checkNotices(camille, at(26, 4), db);
+    expect(sent()).toEqual([]);
+    await checkNotices(
+      { id: "camille", modules: [{ id: "taches" }] },
+      at(26, 7),
+      db
+    );
     expect(sent()).toEqual([]);
     await checkNotices(camille, at(26, 7, 1), db);
     await checkNotices(camille, at(26, 7, 2), db);
