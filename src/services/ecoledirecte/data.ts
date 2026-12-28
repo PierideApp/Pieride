@@ -580,18 +580,12 @@ function overallAverage(
     average: parseNumber(subject.moyenne),
     coefficient: parseNumber(subject.coef) ?? 1,
   }));
-  const usable = averages.filter(
-    ({ average, coefficient }) => average !== undefined && coefficient > 0
-  );
-  if (usable.length < averages.length) {
-    if (usable.length === 0) {
-      return reported;
-    }
-    const values = usable.map(({ average }) => average!);
-    return reported >= Math.min(...values) - 0.01 &&
-      reported <= Math.max(...values) + 0.01
-      ? reported
-      : undefined;
+  if (
+    averages.some(
+      ({ average, coefficient }) => average === undefined || coefficient <= 0
+    )
+  ) {
+    return reported;
   }
   const values = averages.flatMap(({ average }) =>
     average === undefined ? [] : [average]

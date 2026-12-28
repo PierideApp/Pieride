@@ -455,7 +455,7 @@
       }
     },
     "since": "{{delta}} since {{date}}",
-    "estimated": "{{method}} (estimated by Piéride)",
+    "estimated": "{{method}} (estimate)",
     "estimatedBy": "Estimated by Piéride",
     "fromSchool": "From your school",
     "stats": {
