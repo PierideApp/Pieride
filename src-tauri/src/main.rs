@@ -69,6 +69,13 @@ fn can_self_update() -> bool {
     !cfg!(target_os = "linux") || std::env::var_os("APPIMAGE").is_some()
 }
 
+/// Vrai si le plugin de mise à jour est compilé dans l'app. Le build sans mise à jour
+/// répond faux : le front ne tente jamais de joindre le serveur de releases.
+#[tauri::command]
+fn has_updater() -> bool {
+    cfg!(feature = "updater")
+}
+
 /// Relance l'app, après l'installation d'une mise à jour.
 #[tauri::command]
 fn restart_app(app: AppHandle) {
@@ -115,7 +122,11 @@ fn show_main_window(app: &AppHandle) {
 
 fn main() {
     let allowed = AllowedInstances::default();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Sans le plugin, l'app ne vérifie jamais les mises à jour (build sans MAJ).
+    #[cfg(feature = "updater")]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         // En premier : ouvrir Piéride une deuxième fois montre la fenêtre déjà lancée.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main_window(app);
@@ -128,7 +139,6 @@ fn main() {
         )
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             Some(vec![MINIMIZED]),
@@ -160,6 +170,7 @@ fn main() {
             show_app,
             is_minimized,
             can_self_update,
+            has_updater,
             restart_app,
             opener::open_url,
             secrets::secret_get,
