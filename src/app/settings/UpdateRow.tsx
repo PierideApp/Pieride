@@ -65,6 +65,9 @@ export function UpdateRow() {
       case "error":
         return t("settings.updater.updateFailed");
 
+      case "unavailable":
+        return t("settings.updater.unavailable");
+
       default:
         return t("settings.updater.notChecked");
     }
