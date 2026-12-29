@@ -21,6 +21,7 @@
     "allow-show-app",
     "allow-is-minimized",
     "allow-can-self-update",
+    "allow-has-updater",
     "allow-restart-app",
     "allow-open-url",
     "allow-secret-get",
