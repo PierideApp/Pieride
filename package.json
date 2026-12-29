@@ -10,6 +10,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:no-updater": "tauri build --config src-tauri/tauri.conf.no-updater.json -- --no-default-features",
+    "build:no-updater:nsis": "tauri build --bundles nsis --config src-tauri/tauri.conf.no-updater.json -- --no-default-features",
     "preview": "vite preview",
     "tauri": "tauri",
     "lint": "eslint .",
