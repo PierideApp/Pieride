@@ -32,13 +32,24 @@ describe("check", () => {
 
   it("annonce la version trouvée, à installer à la main sur un paquet Linux", async () => {
     check.mockResolvedValue({ version: "1.2.0" });
-    invoke.mockResolvedValue(false);
+    invoke.mockImplementation(
+      async (command: string) => command === "has_updater"
+    );
     await useUpdateStore.getState().check();
     expect(state()).toEqual({
       status: "available",
       version: "1.2.0",
       manual: true,
     });
+  });
+
+  it("signale que les mises à jour sont désactivées quand le plugin est absent", async () => {
+    invoke.mockImplementation(
+      async (command: string) => command !== "has_updater"
+    );
+    await useUpdateStore.getState().check();
+    expect(state()).toEqual({ status: "unavailable" });
+    expect(check).not.toHaveBeenCalled();
   });
 
   it("garde l'état d'avant quand la recherche en arrière-plan échoue (hors ligne)", async () => {
@@ -94,11 +105,23 @@ describe("checkAndInstall", () => {
   });
 
   it("laisse un paquet Linux à installer à la main", async () => {
-    invoke.mockResolvedValue(false);
+    invoke.mockImplementation(
+      async (command: string) => command === "has_updater"
+    );
     await useUpdateStore.getState().checkAndInstall();
     expect(update.download).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalledWith("restart_app");
     expect(state()).toMatchObject({ status: "available", manual: true });
+  });
+
+  it("ne contacte pas le serveur de releases au lancement quand le plugin est absent", async () => {
+    invoke.mockImplementation(
+      async (command: string) => command !== "has_updater"
+    );
+    await useUpdateStore.getState().checkAndInstall();
+    expect(check).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalledWith("restart_app");
+    expect(state()).toEqual({ status: "unavailable" });
   });
 
   it("ne redémarre pas quand le téléchargement échoue", async () => {

@@ -26,6 +26,7 @@ export type UpdateState =
   | { status: "installing"; version: string } // Linux : l'installation est en cours (l'app se remplace elle-même)
   | { status: "installReady"; version: string } // Windows : l'installation est prête, l'app doit se fermer pour lancer l'installateur
   | { status: "restartReady"; version: string } // Linux : l'installation est terminée, l'app doit redémarrer pour utiliser la nouvelle version
+  | { status: "unavailable" } // le plugin de mise à jour n'est pas dans ce build : aucune vérification n'est faite
   | { status: "error" }; // une erreur est survenue (hors ligne, jeton expiré, etc.) : l'état reste inchangé jusqu'à la prochaine vérification
 
 interface UpdateStore {
@@ -56,6 +57,11 @@ export const useUpdateStore = create<UpdateStore>()((set, get) => ({
     }
     set({ state: { status: "checking" } });
     try {
+      // Sans le plugin, aucune requête vers le serveur de releases.
+      if (!(await invoke<boolean>("has_updater"))) {
+        set({ state: { status: "unavailable" } });
+        return;
+      }
       const update = await check();
       pending = update;
       set({
