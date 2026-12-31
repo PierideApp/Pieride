@@ -889,7 +889,7 @@
       "installReady": "Version {{version}} is ready to be installed.",
       "restartReady": "Version {{version}} is installed. Restart to use it.",
       "updateFailed": "The update could not complete. Check your connection and try again.",
-      "unavailable": "Automatic updates are disabled on this device.",
+      "unavailable": "This version of Piéride does not update automatically.",
       "check": "Check for updates",
       "download": "Download",
       "downloadAndInstall": "Download and install",

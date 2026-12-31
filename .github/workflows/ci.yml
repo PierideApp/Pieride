@@ -45,6 +45,9 @@ jobs:
         working-directory: src-tauri
       - run: cargo clippy -- -D warnings
         working-directory: src-tauri
+      - name: Clippy sans mise à jour
+        run: TAURI_CONFIG="$(cat tauri.conf.no-updater.json)" cargo clippy --no-default-features -- -D warnings
+        working-directory: src-tauri
       - run: cargo test
         working-directory: src-tauri
 
