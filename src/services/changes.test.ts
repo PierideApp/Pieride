@@ -89,12 +89,12 @@ describe("changedCourses", () => {
   it("signale l'annulation, le changement de salle et d'enseignant", () => {
     const before = [9, 10, 11].map(hour => course(`${hour}`, at(27, hour)));
     const after = [
-      course("9", at(27, 9), { status: "canceled" }),
+      course("9", at(27, 9), { status: "canceled", to: at(27, 10) }),
       course("10", at(27, 10), { room: "C03" }),
       course("11", at(27, 11), { teacher: "Mme Roux" }),
     ];
     expect(changed(before, after)).toMatchObject([
-      { id: "9", canceled: true },
+      { id: "9", canceled: true, until: at(27, 10).getTime() },
       { id: "10", canceled: false },
       { id: "11", canceled: false },
     ]);

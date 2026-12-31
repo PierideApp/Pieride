@@ -13,7 +13,12 @@ export type Change =
       title: string;
       periodId: string;
     })
-  | (Changed & { kind: "course"; subject: string; canceled: boolean })
+  | (Changed & {
+      kind: "course";
+      subject: string;
+      canceled: boolean;
+      until: number;
+    })
   | (Changed & { kind: "news"; title: string });
 
 interface StoredCourse {
@@ -108,6 +113,7 @@ export function changedCourses(
       at: course.from.getTime(),
       subject: course.subject,
       canceled: course.status === "canceled",
+      until: course.to.getTime(),
     }));
 }
 

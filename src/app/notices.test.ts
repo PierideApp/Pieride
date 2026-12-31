@@ -38,6 +38,7 @@ const change = (id: string, from: Date, canceled = true): Change => ({
   serviceId: "s",
   id,
   at: from.getTime(),
+  until: from.getTime() + 60 * 60_000,
   subject: "MATHS",
   canceled,
 });
@@ -196,6 +197,60 @@ describe("announce", () => {
     expect(sent()).toHaveLength(1);
   });
 
+  it("annonce à la fin du cours celui qui suit, s'il est annulé", async () => {
+    const { db, addCourse } = await setup();
+    await addCourse("en-cours", at(26, 9), at(26, 10));
+    await addCourse("annule", at(26, 10), at(26, 11), "canceled");
+    await announce(
+      "camille",
+      [change("annule", at(26, 10))],
+      at(26, 9, 30),
+      db
+    );
+    expect(sent()).toEqual([]);
+
+    await checkNotices(camille, at(26, 10), db);
+    expect(sent()).toMatchObject([{ title: "Cours annulé" }]);
+  });
+
+  it("annonce au changement de cours la salle du suivant, et garde le reste", async () => {
+    const { db, addCourse } = await setup();
+    await addCourse("en-cours", at(26, 9), at(26, 10));
+    await addCourse("suivant", at(26, 10), at(26, 11));
+    await announce(
+      "camille",
+      [change("suivant", at(26, 10), false), grade("n1")],
+      at(26, 9, 30),
+      db
+    );
+    await checkNotices(camille, at(26, 9, 59), db);
+    expect(sent()).toEqual([]);
+
+    await checkNotices(camille, at(26, 10), db);
+    await checkNotices(camille, at(26, 10, 1), db);
+    expect(sent().map(({ title }) => title)).toEqual(["Cours modifié"]);
+
+    await checkNotices(camille, at(26, 11), db);
+    expect(sent().map(({ title }) => title)).toEqual([
+      "Cours modifié",
+      "Nouvelle note en Maths",
+    ]);
+  });
+
+  it("ne compte qu'une fois un cours changé deux fois pendant l'attente", async () => {
+    const { db, addCourse } = await setup();
+    await addCourse("en-cours", at(26, 8), at(26, 10));
+    await announce(
+      "camille",
+      [change("a", at(26, 14), false), change("autre", at(26, 15))],
+      at(26, 8),
+      db
+    );
+    await announce("camille", [change("b", at(26, 14))], at(26, 9), db);
+    await checkNotices(camille, at(26, 10), db);
+    expect(sent()).toMatchObject([{ title: "2 cours annulés" }]);
+  });
+
   it("n'attend pas la fin d'un événement iCal", async () => {
     const { db, addCalendarEvent } = await setup();
     await addCalendarEvent("voyage", at(26, 0), at(27, 0));
@@ -233,6 +288,18 @@ describe("rappel des tâches", () => {
       path: "/taches",
       jump: { id: "plus-tard" },
     });
+  });
+
+  it("attend la fin du cours, sauf si le silence est coupé", async () => {
+    const { db, addCourse, addHomework } = await setup();
+    await addCourse("en-cours", at(26, 18), at(26, 19));
+    await addHomework("t1", at(27, 8));
+    await checkNotices(camille, at(26, 18, 30), db);
+    expect(sent()).toEqual([]);
+
+    useSettingsStore.setState({ quietDuringClasses: false });
+    await checkNotices(camille, at(26, 18, 31), db);
+    expect(sent()).toHaveLength(1);
   });
 
   it("n'envoie rien quand Tâches est masqué, même si Cours est affiché", async () => {

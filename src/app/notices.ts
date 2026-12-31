@@ -70,6 +70,13 @@ export function targetOf(extra: unknown): NoticeTarget | undefined {
   };
 }
 
+const sameCourse = (a: Change, b: Change) =>
+  a.kind === "course" &&
+  b.kind === "course" &&
+  a.serviceId === b.serviceId &&
+  a.subject === b.subject &&
+  a.at === b.at;
+
 const listed = (names: readonly string[]) => [...new Set(names)].join(", ");
 
 async function subjectLabels(
@@ -197,17 +204,12 @@ async function send(
   );
 }
 
-async function inClass(
-  accountId: string,
-  now: Date,
-  database: Db
-): Promise<boolean> {
-  return (
-    useSettingsStore.getState().quietDuringClasses &&
-    (await coursesOf(accountId, startOfDay(now), database)).some(
-      ({ from, to }) => from <= now && to > now
-    )
-  );
+async function quietClasses(accountId: string, now: Date, database: Db) {
+  if (!useSettingsStore.getState().quietDuringClasses) {
+    return [];
+  }
+  const today = await coursesOf(accountId, startOfDay(now), database);
+  return today.filter(({ from, to }) => from <= now && to > now);
 }
 
 export async function announce(
@@ -217,22 +219,38 @@ export async function announce(
   database: Db = db
 ): Promise<void> {
   const settings = useSettingsStore.getState();
-  const waiting = [...(held.get(accountId) ?? []), ...changes].filter(
+  const waiting = [
+    ...(held.get(accountId) ?? []).filter(
+      old => !changes.some(change => sameCourse(old, change))
+    ),
+    ...changes,
+  ].filter(
     change =>
       settings[SETTINGS[change.kind]] &&
-      (change.kind !== "course" || change.at > now.getTime())
+      (change.kind !== "course" || change.until > now.getTime())
   );
   held.delete(accountId);
   if (waiting.length === 0) {
     return;
   }
-  if (await inClass(accountId, now, database)) {
-    held.set(accountId, [...(held.get(accountId) ?? []), ...waiting]);
+  const classes = await quietClasses(accountId, now, database);
+  const mustWait = (change: Change) =>
+    classes.some(
+      ({ from }) => change.kind !== "course" || from.getTime() < change.at
+    );
+  const ready = waiting.filter(change => !mustWait(change));
+  if (ready.length < waiting.length) {
+    held.set(accountId, [
+      ...(held.get(accountId) ?? []),
+      ...waiting.filter(mustWait),
+    ]);
+  }
+  if (ready.length === 0) {
     return;
   }
   const labelOf = await subjectLabels(accountId, database);
   for (const kind of ["course", "grade", "news"] as const) {
-    const same = waiting.filter(change => change.kind === kind);
+    const same = ready.filter(change => change.kind === kind);
     if (same.length > 0) {
       await send(accountId, noticeOf(kind, same, labelOf, now), database);
     }
@@ -390,7 +408,10 @@ export async function checkNotices(
     shows("cours") &&
     now.getHours() >= MORNING.from &&
     now.getHours() < MORNING.to;
-  if ((!reminding && !morning) || (await inClass(id, now, database))) {
+  if (
+    (!reminding && !morning) ||
+    (await quietClasses(id, now, database)).length > 0
+  ) {
     return;
   }
   if (reminding) {
