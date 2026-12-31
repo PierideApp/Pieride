@@ -154,9 +154,11 @@ interface FoundFile {
 interface Found {
   files: FoundFile[];
   changes: Change[];
+  lastSync: Date;
 }
 
-const nothingFound = (): Found => ({ files: [], changes: [] });
+const nothingFound = (lastSync?: Date | null): Found | undefined =>
+  lastSync ? { files: [], changes: [], lastSync } : undefined;
 
 /** `chemin` : `<compte>/<année>/<module>/…/<fichier>`, découpé pour l'affichage. */
 const foldersOf = (path: string) => path.split("/").slice(1, -1);
@@ -589,7 +591,7 @@ export class AccountManager {
     );
     await settleAll(
       due.map(({ service, lastSync }) =>
-        this.refreshService(service, capability, now, !lastSync)
+        this.refreshService(service, capability, now, lastSync)
       )
     );
   }
@@ -622,7 +624,7 @@ export class AccountManager {
           eq(syncState.capability, capability)
         )
       );
-    await this.refreshService(service, capability, now, !state?.lastSync);
+    await this.refreshService(service, capability, now, state?.lastSync);
     const [after] = await this.db
       .select({ lastError: syncState.lastError })
       .from(syncState)
@@ -1072,10 +1074,10 @@ export class AccountManager {
     service: ServiceRow,
     capability: WeeklyCapability,
     now: Date,
-    first: boolean
+    lastSync?: Date | null
   ): Promise<void> {
     const monday = addDays(weekStart(now), 7);
-    const found = first ? undefined : nothingFound();
+    const found = nothingFound(lastSync);
     try {
       await this.loadServiceWeek(service, capability, monday, found);
     } catch (error) {
@@ -1098,15 +1100,15 @@ export class AccountManager {
     }
   }
 
-  /** `first` : à la première synchro, tout serait nouveau, rien n'est téléchargé. */
+  /** Sans `lastSync`, première synchro : tout serait nouveau, rien n'est téléchargé. */
   private async refreshService(
     service: ServiceRow,
     capability: SyncedCapability,
     now: Date,
-    first: boolean
+    lastSync?: Date | null
   ): Promise<void> {
     const state = { serviceId: service.id, capability };
-    const found = first ? undefined : nothingFound();
+    const found = nothingFound(lastSync);
     let writes: Write[] | null;
     try {
       writes = await this.fetch(
@@ -1174,7 +1176,7 @@ export class AccountManager {
       this.keepFound(service, found);
     }
     if (isWeekend(now) && isWeekly(capability)) {
-      await this.refreshNextWeek(service, capability, now, first);
+      await this.refreshNextWeek(service, capability, now, lastSync);
     }
   }
 
@@ -1323,7 +1325,10 @@ export class AccountManager {
         })
         .from(courses)
         .where(week);
-      found.changes.push(...changedCourses(serviceId, before, list, now));
+      const alreadySynced = found.lastSync >= addDays(from, -2);
+      found.changes.push(
+        ...changedCourses(serviceId, alreadySynced ? before : [], list, now)
+      );
       found.files.push(
         ...newFiles(
           before.flatMap(row =>

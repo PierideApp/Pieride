@@ -605,6 +605,34 @@ describe("AccountManager", () => {
     ]);
   });
 
+  it.each([
+    ["le samedi", new Date(2026, 9, 31, 10)],
+    ["le lundi, sans synchro le week-end", new Date(2026, 10, 2, 7)],
+  ])(
+    "annonce %s un cours annulé que l'accueil a chargé le vendredi",
+    async (_day, next) => {
+      const { manager } = await setup();
+      const monday = new Date(2026, 10, 2, 9);
+      timetable = async week =>
+        week > at(26, 0)
+          ? [{ ...course("annule", monday), status: "canceled" }]
+          : [];
+      await manager.refreshAll("camille", ["TIMETABLE"], NOW);
+      await manager.refreshAll("camille", ["TIMETABLE"], at(30, 10));
+      await manager.loadWeek("camille", monday, "TIMETABLE", at(30, 10));
+      await manager.refreshAll("camille", ["TIMETABLE"], next);
+      expect(await manager.takeChanges("camille")).toMatchObject([
+        { kind: "course", id: "annule", at: monday.getTime() },
+      ]);
+      await manager.refreshAll(
+        "camille",
+        ["TIMETABLE"],
+        new Date(next.getTime() + SYNC_INTERVAL)
+      );
+      expect(await manager.takeChanges("camille")).toEqual([]);
+    }
+  );
+
   it("ne charge que la donnée demandée pour une autre semaine", async () => {
     const { manager } = await setup();
     const fetchTimetable = vi.fn(timetable);
