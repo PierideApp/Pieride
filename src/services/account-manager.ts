@@ -92,11 +92,8 @@ const isWeekly = (
 ): capability is WeeklyCapability =>
   capability === "TIMETABLE" || capability === "HOMEWORK";
 
-const weekKey = (
-  serviceId: string,
-  capability: WeeklyCapability,
-  monday: Date
-) => `${serviceId}:${capability}:${monday.getTime()}`;
+const syncCovers = (monday: Date, lastSync: Date | null) =>
+  lastSync !== null && lastSync >= addDays(monday, -2);
 
 type ServiceRow = typeof services.$inferSelect;
 type Write = BatchItem<"sqlite">;
@@ -641,8 +638,9 @@ export class AccountManager {
    * Charge les cours ou les devoirs d'une autre semaine que celle de la synchro, une fois par
    * session : y revenir ne redemande rien au service. Chaque écran ne demande que ce qu'il lit,
    * l'autre donnée peut appartenir à un module masqué. La semaine en cours reste à la synchro
-   * et à son délai. Hors ligne ou en panne, la base garde ce qu'elle a et l'erreur va au
-   * journal ; la semaine sera redemandée à la prochaine visite.
+   * et à son délai, la suivante aussi dès que celle du week-end est passée. Hors ligne ou en
+   * panne, la base garde ce qu'elle a et l'erreur va au journal ; la semaine sera redemandée à
+   * la prochaine visite.
    * Renvoie vrai si la base a changé.
    */
   async loadWeek(
@@ -656,8 +654,15 @@ export class AccountManager {
       return false;
     }
     const linked = await this.db
-      .select()
+      .select({ service: services, lastSync: syncState.lastSync })
       .from(services)
+      .leftJoin(
+        syncState,
+        and(
+          eq(syncState.serviceId, services.id),
+          eq(syncState.capability, capability)
+        )
+      )
       .where(
         and(
           eq(services.accountId, accountId),
@@ -665,9 +670,12 @@ export class AccountManager {
           syncable()
         )
       );
+    const wanted = linked.filter(
+      ({ lastSync }) => monday < now || !syncCovers(monday, lastSync)
+    );
     const changed = await Promise.all(
-      linked.map(service => {
-        const key = weekKey(service.id, capability, monday);
+      wanted.map(({ service }) => {
+        const key = `${service.id}:${capability}:${monday.getTime()}`;
         const loading = this.weeks.get(key);
         if (loading) {
           return loading.then(() => false);
@@ -1091,10 +1099,6 @@ export class AccountManager {
       );
       return;
     }
-    this.weeks.set(
-      weekKey(service.id, capability, monday),
-      Promise.resolve(true)
-    );
     if (found) {
       this.keepFound(service, found);
     }
@@ -1325,10 +1329,8 @@ export class AccountManager {
         })
         .from(courses)
         .where(week);
-      const alreadySynced = found.lastSync >= addDays(from, -2);
-      found.changes.push(
-        ...changedCourses(serviceId, alreadySynced ? before : [], list, now)
-      );
+      const compared = syncCovers(from, found.lastSync) ? before : [];
+      found.changes.push(...changedCourses(serviceId, compared, list, now));
       found.files.push(
         ...newFiles(
           before.flatMap(row =>

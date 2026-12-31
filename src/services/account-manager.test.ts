@@ -633,6 +633,56 @@ describe("AccountManager", () => {
     }
   );
 
+  it("annonce le dimanche un cours annulé depuis samedi, même si l'accueil le charge en premier", async () => {
+    const { db, manager } = await setup();
+    const saturday = at(31, 10);
+    const sunday = new Date(2026, 10, 1, 18);
+    const lesson = course("lundi", new Date(2026, 10, 2, 9));
+    const week = (status?: Course["status"]) => async (monday: Date) =>
+      monday > at(26, 0) ? [{ ...lesson, status }] : [];
+    timetable = week();
+    await manager.refreshAll("camille", ["TIMETABLE"], NOW);
+    await manager.refreshAll("camille", ["TIMETABLE"], saturday);
+    expect(await manager.takeChanges("camille")).toEqual([]);
+
+    const pause = (ms: number) =>
+      new Promise<void>(done => setTimeout(done, ms));
+    let queue = Promise.resolve();
+    const answer = week("canceled");
+    timetable = monday => {
+      const turn = queue.then(() => pause(30));
+      queue = turn;
+      return turn.then(() => answer(monday));
+    };
+    const relaunched = new AccountManager(db, {
+      pronote: async (...args) => {
+        await pause(100);
+        return connect(...args);
+      },
+    });
+    const sync = relaunched.refreshAll("camille", ["TIMETABLE"], sunday);
+    await pause(50);
+    await Promise.all([
+      sync,
+      relaunched.loadWeek("camille", lesson.from, "TIMETABLE", sunday),
+    ]);
+    expect(await relaunched.takeChanges("camille")).toMatchObject([
+      { kind: "course", id: "lundi", canceled: true },
+    ]);
+  });
+
+  it("charge toujours une semaine passée jamais vue, le week-end aussi", async () => {
+    const { db, manager } = await setup();
+    const past = new Date(2026, 9, 12, 9);
+    timetable = async monday =>
+      monday < at(26, 0) ? [course("passe", past)] : [];
+    await manager.refreshAll("camille", ["TIMETABLE"], at(31, 10));
+    expect(
+      await manager.loadWeek("camille", past, "TIMETABLE", at(31, 11))
+    ).toBe(true);
+    expect(await db.select().from(courses)).toHaveLength(1);
+  });
+
   it("ne charge que la donnée demandée pour une autre semaine", async () => {
     const { manager } = await setup();
     const fetchTimetable = vi.fn(timetable);
