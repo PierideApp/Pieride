@@ -111,6 +111,8 @@ export function UpdateRow() {
             <ProgressBar
               progress={state.progress === null ? null : state.progress * 100}
             />
+          ) : state.status === "unavailable" ? (
+            t("settings.updater.unavailableText")
           ) : (
             ["checking", "installing"].includes(state.status) && (
               <ProgressBar progress={null} />
