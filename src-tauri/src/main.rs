@@ -4,6 +4,7 @@
 mod attachments;
 mod database;
 mod http;
+mod opener;
 mod pronote_login;
 mod secrets;
 
@@ -126,11 +127,6 @@ fn main() {
                 .build(),
         )
         .plugin(tauri_plugin_http::init())
-        .plugin(
-            tauri_plugin_opener::Builder::new()
-                .open_js_links_on_click(false)
-                .build(),
-        )
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
@@ -165,6 +161,7 @@ fn main() {
             is_minimized,
             can_self_update,
             restart_app,
+            opener::open_url,
             secrets::secret_get,
             secrets::secret_set,
             secrets::secret_delete,

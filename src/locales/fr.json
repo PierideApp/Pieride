@@ -225,7 +225,7 @@
       "link": "Ce lien ne peut pas s'ouvrir depuis Piéride.",
       "type_refused": "Ce type de fichier ne s'ouvre pas depuis Piéride, pour ta sécurité. Récupère-le sur le site de ton établissement.",
       "too_large": "Ce fichier est trop lourd pour être ouvert depuis Piéride.",
-      "open_failed": "Aucune app de ton ordinateur ne sait ouvrir ce fichier.",
+      "open_failed": "Le fichier n'a pas pu s'ouvrir. Une fois téléchargé, ouvre-le depuis son dossier.",
       "write_failed": "Le fichier n'a pas pu être rangé dans ton dossier des téléchargements. Vérifie-le dans les Paramètres, Fonctionnalités.",
       "reveal": "Le fichier n'est plus dans son dossier. Télécharge-le à nouveau."
     }

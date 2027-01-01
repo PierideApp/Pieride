@@ -18,9 +18,9 @@ use tauri::{
     async_runtime::spawn_blocking,
     ipc::{InvokeBody, Request},
 };
-use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_opener::reveal_item_in_dir;
 
-use crate::secrets::valid_id;
+use crate::{opener, secrets::valid_id};
 
 type Result<T> = std::result::Result<T, &'static str>;
 
@@ -276,9 +276,7 @@ pub async fn attachment_open(app: AppHandle, request: Request<'_>) -> Result<()>
     let path = spawn_blocking(move || write(&target, &name, &bytes))
         .await
         .map_err(|_| "write_failed")??;
-    app.opener()
-        .open_path(path.to_string_lossy(), None::<&str>)
-        .map_err(|_| "open_failed")
+    opener::open(path.to_string_lossy().into_owned()).await
 }
 
 /// En-têtes en plus : `folders`, les dossiers où le ranger (chacun encodé pour l'URL, séparés
@@ -327,11 +325,9 @@ pub async fn attachment_saved_open(app: AppHandle, path: String, reveal: bool) -
         return Err("not_found");
     }
     if reveal {
-        app.opener().reveal_item_in_dir(path)
-    } else {
-        app.opener().open_path(path.to_string_lossy(), None::<&str>)
+        return reveal_item_in_dir(path).map_err(|_| "open_failed");
     }
-    .map_err(|_| "open_failed")
+    opener::open(path.to_string_lossy().into_owned()).await
 }
 
 /// Pour chaque chemin : le chemin complet et la taille du fichier, ou `None` s'il a été
@@ -399,9 +395,7 @@ pub fn downloads_folder(app: AppHandle) -> Result<String> {
 pub async fn downloads_folder_open(app: AppHandle) -> Result<()> {
     let root = downloads(&app)?;
     fs::create_dir_all(&root).map_err(|_| "open_failed")?;
-    app.opener()
-        .open_path(root.to_string_lossy(), None::<&str>)
-        .map_err(|_| "open_failed")
+    opener::open(root.to_string_lossy().into_owned()).await
 }
 
 /// Le sélecteur de dossier du système, sur le fil principal comme le veulent macOS et GTK.
