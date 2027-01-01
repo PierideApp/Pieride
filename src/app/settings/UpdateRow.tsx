@@ -65,6 +65,9 @@ export function UpdateRow() {
       case "error":
         return t("settings.updater.updateFailed");
 
+      case "unavailable":
+        return t("settings.updater.unavailable");
+
       default:
         return t("settings.updater.notChecked");
     }
@@ -108,6 +111,8 @@ export function UpdateRow() {
             <ProgressBar
               progress={state.progress === null ? null : state.progress * 100}
             />
+          ) : state.status === "unavailable" ? (
+            t("settings.updater.unavailableText")
           ) : (
             ["checking", "installing"].includes(state.status) && (
               <ProgressBar progress={null} />

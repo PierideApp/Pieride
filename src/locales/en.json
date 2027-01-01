@@ -889,6 +889,8 @@
       "installReady": "Version {{version}} is ready to be installed.",
       "restartReady": "Version {{version}} is installed. Restart to use it.",
       "updateFailed": "The update could not complete. Check your connection and try again.",
+      "unavailable": "Updates are disabled on this version of Piéride.",
+      "unavailableText": "You're using a custom version of Piéride, in which updates are disabled. To get the latest updates, download the official version from the releases page.",
       "check": "Check for updates",
       "download": "Download",
       "downloadAndInstall": "Download and install",

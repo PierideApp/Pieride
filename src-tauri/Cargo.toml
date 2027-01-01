@@ -8,6 +8,13 @@ edition = "2024"
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
+# Build sans mise à jour : `tauri build -- --no-default-features` compile
+# l'app sans le plugin updater (script `build:no-updater`). Le build
+# normal garde le plugin : la feature `updater` est activée par défaut.
+[features]
+default = ["updater"]
+updater = ["dep:tauri-plugin-updater"]
+
 [dependencies]
 keyring = "4"
 libsqlite3-sys = "0.30"
@@ -38,5 +45,5 @@ tauri-plugin-autostart = "2"
 rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
 tauri-plugin-single-instance = "2"
 # Mises à jour signées (clé publique dans tauri.conf.json), téléchargées depuis les releases GitHub.
-tauri-plugin-updater = "2"
+tauri-plugin-updater = { version = "2", optional = true }
 tauri-plugin-window-state = "2"

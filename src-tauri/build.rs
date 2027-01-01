@@ -9,6 +9,7 @@ fn main() {
             "show_app",
             "is_minimized",
             "can_self_update",
+            "has_updater",
             "restart_app",
             "open_url",
             "secret_get",

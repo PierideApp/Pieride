@@ -28,6 +28,7 @@ import { LINKS, openLink } from "@/lib/links";
 import { report } from "@/lib/log";
 import { platformName } from "@/lib/platform";
 import { useSettingsStore } from "@/stores/settings";
+import { useUpdateStore } from "@/stores/update";
 
 import styles from "./settings.module.scss";
 import { SwitchRow } from "./SwitchRow";
@@ -50,6 +51,9 @@ export function AboutSettings() {
   const tauri = useLoaded(getTauriVersion, "tauri-version");
   const version = app.status === "ready" ? app.data : "";
   const autoUpdate = useSettingsStore(state => state.autoUpdate);
+  const canUpdate = useUpdateStore(
+    ({ state }) => state.status !== "unavailable"
+  );
 
   return (
     <>
@@ -70,14 +74,16 @@ export function AboutSettings() {
       <Section title={t("settings.updater.title")}>
         <UpdateRow />
 
-        <Card rows>
-          <SwitchRow icon={Sparkles} setting="autoUpdate" />
-          <SwitchRow
-            icon={ArrowDown}
-            setting="autoInstall"
-            disabled={!autoUpdate}
-          />
-        </Card>
+        {canUpdate && (
+          <Card rows>
+            <SwitchRow icon={Sparkles} setting="autoUpdate" />
+            <SwitchRow
+              icon={ArrowDown}
+              setting="autoInstall"
+              disabled={!autoUpdate}
+            />
+          </Card>
+        )}
       </Section>
 
       <Section title={t("settings.about.linksTitle")}>
