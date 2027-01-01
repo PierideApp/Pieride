@@ -132,7 +132,7 @@ export function AddCalendarDialog({
     setSaving(true);
     try {
       // L'origine doit être ouverte au réseau avant la première synchro.
-      await allowInstance(fullUrl, "ical");
+      await allowInstance(fullUrl);
     } catch {
       setError("ical.unreachable");
       setSaving(false);
