@@ -4,13 +4,18 @@ import { MANUAL_SYNC_INTERVAL } from "@/services/account-manager";
 
 import { type SyncTarget, useSyncStore } from "./sync";
 
-const { refreshAll, allowAuthRetries } = vi.hoisted(() => ({
-  refreshAll: vi.fn(),
-  allowAuthRetries: vi.fn(),
-}));
+const { refreshAll, allowAuthRetries, takeChanges, announce } = vi.hoisted(
+  () => ({
+    refreshAll: vi.fn(),
+    allowAuthRetries: vi.fn(),
+    takeChanges: vi.fn(async (accountId: string) => [accountId]),
+    announce: vi.fn(async () => undefined),
+  })
+);
 vi.mock("@/services", () => ({
-  accountManager: { refreshAll, allowAuthRetries },
+  accountManager: { refreshAll, allowAuthRetries, takeChanges },
 }));
+vi.mock("@/app/notices", () => ({ announce }));
 
 const camille: SyncTarget = { accountId: "camille", capabilities: ["NEWS"] };
 const lou: SyncTarget = { accountId: "lou", capabilities: [] };
@@ -55,6 +60,20 @@ describe("sync", () => {
     expect(useSyncStore.getState()).toMatchObject({
       syncing: false,
       failed: true,
+    });
+  });
+
+  it("annonce les nouveautés de chaque compte, sans bloquer la synchro en cas d'échec", async () => {
+    refreshAll.mockReset().mockResolvedValue(undefined);
+    announce.mockReset().mockRejectedValueOnce(new Error("système"));
+    await useSyncStore.getState().sync([camille, lou]);
+    expect(announce.mock.calls).toEqual([
+      ["camille", ["camille"]],
+      ["lou", ["lou"]],
+    ]);
+    expect(useSyncStore.getState()).toMatchObject({
+      syncing: false,
+      failed: false,
     });
   });
 

@@ -33,8 +33,9 @@ import {
 import { allowInstance } from "@/lib/http";
 import { deleteSecret, getSecret, setSecret } from "@/lib/keyring";
 import { log } from "@/lib/log";
-import { addDays, schoolYear, weekStart } from "@/lib/week";
+import { addDays, isWeekend, schoolYear, weekStart } from "@/lib/week";
 
+import { type Change, changedCourses, newGrades, unseenNews } from "./changes";
 import { ServiceAuth } from "./shared/auth";
 import {
   AuthenticationError,
@@ -84,6 +85,14 @@ export const MANUAL_SYNC_INTERVAL = 5 * 60_000;
 
 /** Les données rangées par semaine : `loadWeek` les charge pour une autre semaine. */
 export type WeeklyCapability = "TIMETABLE" | "HOMEWORK";
+
+const isWeekly = (
+  capability: SyncedCapability
+): capability is WeeklyCapability =>
+  capability === "TIMETABLE" || capability === "HOMEWORK";
+
+const syncCovers = (monday: Date, lastSync: Date | null) =>
+  lastSync !== null && lastSync >= addDays(monday, -2);
 
 type ServiceRow = typeof services.$inferSelect;
 type Write = BatchItem<"sqlite">;
@@ -138,6 +147,15 @@ interface FoundFile {
   date: Date;
 }
 
+interface Found {
+  files: FoundFile[];
+  changes: Change[];
+  lastSync: Date;
+}
+
+const nothingFound = (lastSync?: Date | null): Found | undefined =>
+  lastSync ? { files: [], changes: [], lastSync } : undefined;
+
 /** `chemin` : `<compte>/<année>/<module>/…/<fichier>`, découpé pour l'affichage. */
 const foldersOf = (path: string) => path.split("/").slice(1, -1);
 
@@ -180,6 +198,7 @@ export class AccountManager {
   private started: Promise<unknown> = Promise.resolve();
   /** Par service : les fichiers apparus à cette synchro (`saveNewAttachments`). */
   private readonly fresh = new Map<string, FoundFile[]>();
+  private readonly changes = new Map<string, Change[]>();
 
   constructor(
     private readonly db: Db,
@@ -463,6 +482,7 @@ export class AccountManager {
     interval = SYNC_INTERVAL
   ): Promise<void> {
     this.fresh.clear();
+    this.changes.clear();
     const errors: unknown[] = [];
     for (const capability of SYNCED.filter(item => wanted.includes(item))) {
       await this.refresh(accountId, capability, now, interval).catch(
@@ -565,7 +585,7 @@ export class AccountManager {
     );
     await settleAll(
       due.map(({ service, lastSync }) =>
-        this.refreshService(service, capability, now, !lastSync)
+        this.refreshService(service, capability, now, lastSync)
       )
     );
   }
@@ -598,7 +618,7 @@ export class AccountManager {
           eq(syncState.capability, capability)
         )
       );
-    await this.refreshService(service, capability, now, !state?.lastSync);
+    await this.refreshService(service, capability, now, state?.lastSync);
     const [after] = await this.db
       .select({ lastError: syncState.lastError })
       .from(syncState)
@@ -615,8 +635,9 @@ export class AccountManager {
    * Charge les cours ou les devoirs d'une autre semaine que celle de la synchro, une fois par
    * session : y revenir ne redemande rien au service. Chaque écran ne demande que ce qu'il lit,
    * l'autre donnée peut appartenir à un module masqué. La semaine en cours reste à la synchro
-   * et à son délai. Hors ligne ou en panne, la base garde ce qu'elle a et l'erreur va au
-   * journal ; la semaine sera redemandée à la prochaine visite.
+   * et à son délai, la suivante aussi dès que celle du week-end est passée. Hors ligne ou en
+   * panne, la base garde ce qu'elle a et l'erreur va au journal ; la semaine sera redemandée à
+   * la prochaine visite.
    * Renvoie vrai si la base a changé.
    */
   async loadWeek(
@@ -630,8 +651,15 @@ export class AccountManager {
       return false;
     }
     const linked = await this.db
-      .select()
+      .select({ service: services, lastSync: syncState.lastSync })
       .from(services)
+      .leftJoin(
+        syncState,
+        and(
+          eq(syncState.serviceId, services.id),
+          eq(syncState.capability, capability)
+        )
+      )
       .where(
         and(
           eq(services.accountId, accountId),
@@ -639,8 +667,11 @@ export class AccountManager {
           syncable()
         )
       );
+    const wanted = linked.filter(
+      ({ lastSync }) => monday < now || !syncCovers(monday, lastSync)
+    );
     const changed = await Promise.all(
-      linked.map(service => {
+      wanted.map(({ service }) => {
         const key = `${service.id}:${capability}:${monday.getTime()}`;
         const loading = this.weeks.get(key);
         if (loading) {
@@ -860,6 +891,15 @@ export class AccountManager {
     return [...new Set(rows.map(row => row.path))];
   }
 
+  async takeChanges(accountId: string): Promise<Change[]> {
+    const linked = await this.servicesOf(accountId);
+    return linked.flatMap(({ id }) => {
+      const changes = this.changes.get(id) ?? [];
+      this.changes.delete(id);
+      return changes;
+    });
+  }
+
   /**
    * Télécharge, l'un après l'autre, les fichiers apparus à la dernière synchro du compte
    * (Paramètres > Fonctionnalités), chacun une seule fois : un échec va au journal, il reste
@@ -1010,11 +1050,12 @@ export class AccountManager {
   private async loadServiceWeek(
     service: ServiceRow,
     capability: WeeklyCapability,
-    monday: Date
+    monday: Date,
+    found?: Found
   ): Promise<boolean> {
     const plugin = await this.plugin(service);
     const [first, ...rest] =
-      (await this.fetch(plugin, service.id, capability, monday)) ?? [];
+      (await this.fetch(plugin, service.id, capability, monday, found)) ?? [];
     if (!first) {
       return false;
     }
@@ -1022,15 +1063,53 @@ export class AccountManager {
     return true;
   }
 
-  /** `first` : à la première synchro, tout serait nouveau, rien n'est téléchargé. */
+  private keepFound(
+    { id, kind, hidden }: ServiceRow,
+    { files, changes }: Found
+  ): void {
+    const showsCourses = !hidden && kind !== "ical";
+    this.fresh.set(id, [...(this.fresh.get(id) ?? []), ...files]);
+    this.changes.set(id, [
+      ...(this.changes.get(id) ?? []),
+      ...changes.filter(change => change.kind !== "course" || showsCourses),
+    ]);
+  }
+
+  private async refreshNextWeek(
+    service: ServiceRow,
+    capability: WeeklyCapability,
+    now: Date,
+    lastSync?: Date | null
+  ): Promise<void> {
+    const monday = addDays(weekStart(now), 7);
+    const found = nothingFound(lastSync);
+    try {
+      await this.loadServiceWeek(service, capability, monday, found);
+    } catch (error) {
+      if (error instanceof AuthenticationError) {
+        this.plugins.delete(service.id);
+      }
+      log(
+        "warn",
+        "sync",
+        `${service.kind} ${capability} semaine suivante : ${errorKind(error)}`
+      );
+      return;
+    }
+    if (found) {
+      this.keepFound(service, found);
+    }
+  }
+
+  /** Sans `lastSync`, première synchro : tout serait nouveau, rien n'est téléchargé. */
   private async refreshService(
     service: ServiceRow,
     capability: SyncedCapability,
     now: Date,
-    first: boolean
+    lastSync?: Date | null
   ): Promise<void> {
     const state = { serviceId: service.id, capability };
-    const found: FoundFile[] | undefined = first ? undefined : [];
+    const found = nothingFound(lastSync);
     let writes: Write[] | null;
     try {
       writes = await this.fetch(
@@ -1094,11 +1173,11 @@ export class AccountManager {
         .where(eq(services.id, service.id)),
       ...writes,
     ]);
-    if (found && found.length > 0) {
-      this.fresh.set(service.id, [
-        ...(this.fresh.get(service.id) ?? []),
-        ...found,
-      ]);
+    if (found) {
+      this.keepFound(service, found);
+    }
+    if (isWeekend(now) && isWeekly(capability)) {
+      await this.refreshNextWeek(service, capability, now, lastSync);
     }
   }
 
@@ -1173,14 +1252,14 @@ export class AccountManager {
 
   /**
    * Les écritures à faire, ou `null` si le service ne fournit pas cette capability. `found`
-   * reçoit les fichiers apparus depuis la synchro d'avant.
+   * reçoit les fichiers et les nouveautés apparus depuis la synchro d'avant.
    */
   private async fetch(
     plugin: SchoolServicePlugin,
     serviceId: string,
     capability: SyncedCapability,
     now: Date,
-    found?: FoundFile[]
+    found?: Found
   ): Promise<Write[] | null> {
     const { TIMETABLE, HOMEWORK, GRADES, NEWS, ATTENDANCE } =
       plugin.capabilities;
@@ -1192,7 +1271,7 @@ export class AccountManager {
       case "HOMEWORK":
         return HOMEWORK ? this.homework(serviceId, HOMEWORK, now, found) : null;
       case "GRADES":
-        return GRADES ? this.grades(serviceId, GRADES) : null;
+        return GRADES ? this.grades(serviceId, GRADES, found) : null;
       case "NEWS":
         return NEWS ? this.news(serviceId, NEWS, found) : null;
       case "ATTENDANCE":
@@ -1218,7 +1297,7 @@ export class AccountManager {
     serviceId: string,
     methods: CapabilityMethods["TIMETABLE"],
     now: Date,
-    found?: FoundFile[],
+    found?: Found,
     kind?: ServiceKind
   ): Promise<Write[]> {
     const from = weekStart(now);
@@ -1236,10 +1315,19 @@ export class AccountManager {
     );
     if (found) {
       const before = await this.db
-        .select({ contents: courses.contents })
+        .select({
+          subject: courses.subject,
+          from: courses.from,
+          status: courses.status,
+          room: courses.room,
+          teacher: courses.teacher,
+          contents: courses.contents,
+        })
         .from(courses)
         .where(week);
-      found.push(
+      const compared = syncCovers(from, found.lastSync) ? before : [];
+      found.changes.push(...changedCourses(serviceId, compared, list, now));
+      found.files.push(
         ...newFiles(
           before.flatMap(row =>
             (row.contents ?? []).flatMap(content => content.attachments)
@@ -1272,7 +1360,7 @@ export class AccountManager {
     serviceId: string,
     methods: CapabilityMethods["HOMEWORK"],
     now: Date,
-    found?: FoundFile[]
+    found?: Found
   ): Promise<Write[]> {
     const from = weekStart(now);
     const to = addDays(from, 7);
@@ -1291,7 +1379,7 @@ export class AccountManager {
         .select({ attachments: homework.attachments })
         .from(homework)
         .where(week);
-      found.push(
+      found.files.push(
         ...newFiles(
           before.flatMap(row => row.attachments),
           list.flatMap(item =>
@@ -1323,7 +1411,8 @@ export class AccountManager {
 
   private async grades(
     serviceId: string,
-    methods: CapabilityMethods["GRADES"]
+    methods: CapabilityMethods["GRADES"],
+    found?: Found
   ): Promise<Write[]> {
     const periodList = uniqueById(await methods.getGradesPeriods());
     const gradeList = [];
@@ -1331,11 +1420,11 @@ export class AccountManager {
     const periodRows = [];
     // L'un après l'autre : certains services (PRONOTE) numérotent leurs requêtes.
     for (const period of periodList) {
-      const found = await methods.getGradesForPeriod(period);
-      gradeList.push(...found.grades);
+      const report = await methods.getGradesForPeriod(period);
+      gradeList.push(...report.grades);
       // Une matière en double dans un relevé ferait échouer tout l'enregistrement.
       const bySubject = new Map(
-        found.averages.map(average => [average.subjectId, average])
+        report.averages.map(average => [average.subjectId, average])
       );
       averageRows.push(
         ...[...bySubject.values()].map(average => ({
@@ -1347,11 +1436,22 @@ export class AccountManager {
       periodRows.push({
         ...period,
         serviceId,
-        average: found.overall?.student,
-        classAverage: found.overall?.classAverage,
+        average: report.overall?.student,
+        classAverage: report.overall?.classAverage,
       });
     }
     const unique = uniqueById(gradeList);
+    if (found) {
+      const before = await this.db
+        .select({
+          subject: grades.subject,
+          title: grades.title,
+          date: grades.date,
+        })
+        .from(grades)
+        .where(eq(grades.serviceId, serviceId));
+      found.changes.push(...newGrades(serviceId, before, unique));
+    }
     return [
       this.db.delete(grades).where(eq(grades.serviceId, serviceId)),
       this.db
@@ -1381,7 +1481,7 @@ export class AccountManager {
   private async news(
     serviceId: string,
     methods: CapabilityMethods["NEWS"],
-    found?: FoundFile[]
+    found?: Found
   ): Promise<Write[]> {
     const rows = await this.db
       .select()
@@ -1398,7 +1498,8 @@ export class AccountManager {
       ])
     );
     const list = uniqueById(await methods.getNews(known));
-    found?.push(
+    found?.changes.push(...unseenNews(serviceId, known, list));
+    found?.files.push(
       ...newFiles(
         rows.flatMap(row => row.attachments),
         list.flatMap(item =>

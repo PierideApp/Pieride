@@ -498,6 +498,182 @@ describe("AccountManager", () => {
     expect(stored.map(c => c.from)).toEqual([monday]);
   });
 
+  it("prend aussi la semaine suivante le week-end, sans la redemander ensuite", async () => {
+    const { db, manager } = await setup();
+    const saturday = at(31, 10);
+    const nextMonday = new Date(2026, 10, 2);
+    const fetchTimetable = vi.fn(async (monday: Date) => [
+      course(`lundi-${monday.getDate()}`, addDays(monday, 1)),
+    ]);
+    timetable = fetchTimetable;
+    await manager.refreshAll("camille", ["TIMETABLE"], NOW);
+    expect(fetchTimetable).toHaveBeenCalledTimes(1);
+
+    await manager.refreshAll("camille", ["TIMETABLE"], saturday);
+    expect(fetchTimetable.mock.calls.slice(1)).toEqual([
+      [at(26, 0)],
+      [nextMonday],
+    ]);
+    expect(await db.select().from(courses)).toHaveLength(2);
+    expect(
+      await manager.loadWeek("camille", nextMonday, "TIMETABLE", saturday)
+    ).toBe(false);
+    expect(fetchTimetable).toHaveBeenCalledTimes(3);
+  });
+
+  it("garde la semaine en cours quand la suivante échoue", async () => {
+    const { db, manager } = await setup();
+    timetable = async monday => {
+      if (monday > at(26, 0)) {
+        throw new ServiceUnavailable("hors de l'année");
+      }
+      return [course("lundi", at(26, 8))];
+    };
+    await manager.refreshAll("camille", ["TIMETABLE"], at(31, 10));
+    expect(await db.select().from(courses)).toHaveLength(1);
+    expect(await db.select().from(syncState)).toMatchObject([
+      { lastSync: at(31, 10), lastError: null },
+    ]);
+  });
+
+  it("donne une seule fois ce qui a changé, rien à la première synchro", async () => {
+    const { manager } = await setup();
+    const wanted = ["TIMETABLE", "GRADES"] as const;
+    await manager.refreshAll("camille", wanted, NOW);
+    expect(await manager.takeChanges("camille")).toEqual([]);
+
+    timetable = async () => [
+      course("lundi", at(26, 8)),
+      { ...course("autre-id", at(27, 9)), status: "canceled" },
+    ];
+    gradesPeriods = async () => [
+      { id: "t1-bis", name: "Trimestre 1", start: at(1, 0), end: at(30, 0) },
+      { id: "t2", name: "Trimestre 2", start: at(2, 0), end: at(30, 0) },
+    ];
+    await manager.refreshAll("camille", wanted, LATER);
+    expect(await manager.takeChanges("camille")).toMatchObject([
+      { kind: "course", id: "autre-id", canceled: true },
+      { kind: "grade", id: "note-t2", periodId: "t2" },
+    ]);
+    expect(await manager.takeChanges("camille")).toEqual([]);
+  });
+
+  it("n'annonce ni un événement iCal, ni les cours d'un service masqué", async () => {
+    const { manager: calendar } = await setupIcal();
+    const { manager } = await setup();
+    await calendar.refreshAll("camille", ["TIMETABLE"], NOW);
+    await manager.refreshAll("camille", ["TIMETABLE", "GRADES"], NOW);
+    await manager.updateCalendar("pronote-1", { hidden: true });
+
+    timetable = async () => [
+      { ...course("annule", at(30, 9)), status: "canceled" },
+    ];
+    gradesPeriods = async () => [
+      { id: "t2", name: "Trimestre 2", start: at(2, 0), end: at(30, 0) },
+    ];
+    await calendar.refreshAll("camille", ["TIMETABLE"], LATER);
+    await manager.refreshAll("camille", ["TIMETABLE", "GRADES"], LATER);
+    expect(await calendar.takeChanges("camille")).toEqual([]);
+    expect(await manager.takeChanges("camille")).toMatchObject([
+      { kind: "grade", id: "note-t2" },
+    ]);
+  });
+
+  it("annonce le dimanche un cours déjà annulé de la semaine suivante", async () => {
+    const { manager } = await setup();
+    const monday = new Date(2026, 10, 2, 9);
+    timetable = async week =>
+      week > at(26, 0)
+        ? [
+            { ...course("annule", monday), status: "canceled" },
+            course("normal", new Date(2026, 10, 2, 10)),
+          ]
+        : [];
+    await manager.refreshAll("camille", ["TIMETABLE"], at(30, 10));
+    await manager.refreshAll("camille", ["TIMETABLE"], new Date(2026, 10, 1));
+    expect(await manager.takeChanges("camille")).toMatchObject([
+      { kind: "course", id: "annule", at: monday.getTime() },
+    ]);
+  });
+
+  it.each([
+    ["le samedi", new Date(2026, 9, 31, 10)],
+    ["le lundi, sans synchro le week-end", new Date(2026, 10, 2, 7)],
+  ])(
+    "annonce %s un cours annulé que l'accueil a chargé le vendredi",
+    async (_day, next) => {
+      const { manager } = await setup();
+      const monday = new Date(2026, 10, 2, 9);
+      timetable = async week =>
+        week > at(26, 0)
+          ? [{ ...course("annule", monday), status: "canceled" }]
+          : [];
+      await manager.refreshAll("camille", ["TIMETABLE"], NOW);
+      await manager.refreshAll("camille", ["TIMETABLE"], at(30, 10));
+      await manager.loadWeek("camille", monday, "TIMETABLE", at(30, 10));
+      await manager.refreshAll("camille", ["TIMETABLE"], next);
+      expect(await manager.takeChanges("camille")).toMatchObject([
+        { kind: "course", id: "annule", at: monday.getTime() },
+      ]);
+      await manager.refreshAll(
+        "camille",
+        ["TIMETABLE"],
+        new Date(next.getTime() + SYNC_INTERVAL)
+      );
+      expect(await manager.takeChanges("camille")).toEqual([]);
+    }
+  );
+
+  it("annonce le dimanche un cours annulé depuis samedi, même si l'accueil le charge en premier", async () => {
+    const { db, manager } = await setup();
+    const saturday = at(31, 10);
+    const sunday = new Date(2026, 10, 1, 18);
+    const lesson = course("lundi", new Date(2026, 10, 2, 9));
+    const week = (status?: Course["status"]) => async (monday: Date) =>
+      monday > at(26, 0) ? [{ ...lesson, status }] : [];
+    timetable = week();
+    await manager.refreshAll("camille", ["TIMETABLE"], NOW);
+    await manager.refreshAll("camille", ["TIMETABLE"], saturday);
+    expect(await manager.takeChanges("camille")).toEqual([]);
+
+    const pause = (ms: number) =>
+      new Promise<void>(done => setTimeout(done, ms));
+    let queue = Promise.resolve();
+    const answer = week("canceled");
+    timetable = monday => {
+      const turn = queue.then(() => pause(30));
+      queue = turn;
+      return turn.then(() => answer(monday));
+    };
+    const relaunched = new AccountManager(db, {
+      pronote: async (...args) => {
+        await pause(100);
+        return connect(...args);
+      },
+    });
+    const sync = relaunched.refreshAll("camille", ["TIMETABLE"], sunday);
+    await pause(50);
+    await Promise.all([
+      sync,
+      relaunched.loadWeek("camille", lesson.from, "TIMETABLE", sunday),
+    ]);
+    expect(await relaunched.takeChanges("camille")).toMatchObject([
+      { kind: "course", id: "lundi", canceled: true },
+    ]);
+  });
+
+  it("charge toujours une semaine passée jamais vue, le week-end aussi", async () => {
+    const { db, manager } = await setup();
+    const past = new Date(2026, 9, 12, 9);
+    timetable = async monday =>
+      monday < at(26, 0) ? [course("passe", past)] : [];
+    await manager.refreshAll("camille", ["TIMETABLE"], at(31, 10));
+    expect(
+      await manager.loadWeek("camille", past, "TIMETABLE", at(31, 11))
+    ).toBe(true);
+    expect(await db.select().from(courses)).toHaveLength(1);
+  });
+
   it("ne charge que la donnée demandée pour une autre semaine", async () => {
     const { manager } = await setup();
     const fetchTimetable = vi.fn(timetable);
