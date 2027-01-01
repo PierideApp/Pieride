@@ -10,6 +10,7 @@ fn main() {
             "is_minimized",
             "can_self_update",
             "restart_app",
+            "open_url",
             "secret_get",
             "secret_set",
             "secret_delete",

@@ -7,7 +7,7 @@ Les briques techniques partagées :
 - **Journal** (`log.ts`) : messages et requêtes réseau en mémoire seulement, masqués par `redact` (ni jeton, ni URL complète). Affiché dans Paramètres > Développeur. `report` signale une erreur attrapée de la base ou du système (console et journal).
 - **Plateforme** (`platform.ts`) : `isMac`, le nom du système et la touche des raccourcis affichée (`⌘` ou `Ctrl`).
 - **Images** (`image.ts`) : photo de profil et fond d'écran choisis par l'utilisateur, redimensionnés ou recadrés en URL `data:` JPEG ; la clarté du haut d'un fond d'écran est mesurée pour le voile du bandeau (avec `luminance` et `shadeFor` de `color.ts`).
-- **Liens** (`links.ts`) : les adresses ouvertes dans le navigateur (plugin opener), toutes déclarées dans `capabilities/`.
+- **Liens** (`links.ts`) : les adresses de l'app, et `openUrl`, qui ouvre un site dans le navigateur par la commande Rust `open_url` (`http` et `https` seulement).
 - **Notes de version** (`changelog.ts`) : lit les fichiers Markdown de `.github/changelog/`, un par version (le format est décrit en tête du fichier ; aucun pour l'instant).
 - **Matières** (`subjects.ts`) : nom, couleur et emoji affichés (`subjectLook`), avec des valeurs par défaut stables.
 - **Semaines** (`week.ts`) : lundi d'une semaine, numéro ISO, jours affichés, jour suivant sans le week-end masqué.

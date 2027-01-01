@@ -225,7 +225,7 @@
       "link": "This link cannot be opened from Piéride.",
       "type_refused": "This type of file does not open from Piéride, for your safety. Get it from your school's website.",
       "too_large": "This file is too large to be opened from Piéride.",
-      "open_failed": "No app on your computer can open this file.",
+      "open_failed": "The file could not be opened. Once downloaded, open it from its folder.",
       "write_failed": "The file couldn't be saved to your downloads folder. Check it in Settings, Features.",
       "reveal": "The file is no longer in its folder. Download it again."
     }
