@@ -41,6 +41,7 @@
     "location": "Location",
     "folderCount_one": "{{count}} file",
     "folderCount_other": "{{count}} files",
+    "createdBy": "Created by {{name}}",
     "loading": "Loading files…",
     "viewAll": "See all documents",
     "storage": "Storage used",
@@ -529,6 +530,7 @@
       "text": "Your school has not published anything yet."
     },
     "untitled": "Untitled",
+    "image": "News image",
     "hasAttachments": "Attachments",
     "noContent": "No extra details were provided for this announcement.",
     "noMatch": "No news matches.",

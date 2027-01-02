@@ -41,6 +41,7 @@
     "location": "Emplacement",
     "folderCount_one": "{{count}} fichier",
     "folderCount_other": "{{count}} fichiers",
+    "createdBy": "Créé par {{name}}",
     "loading": "Chargement des fichiers…",
     "viewAll": "Voir tous les docs",
     "storage": "Espace utilisé",
@@ -529,6 +530,7 @@
       "text": "Ton établissement n'a rien publié pour l'instant."
     },
     "untitled": "Sans titre",
+    "image": "Image de l'actualité",
     "hasAttachments": "Pièces jointes",
     "noContent": "Pas de détail supplémentaire pour cette annonce.",
     "noMatch": "Aucune actualité ne correspond.",

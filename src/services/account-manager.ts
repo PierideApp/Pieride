@@ -35,7 +35,13 @@ import {
 import { allowInstance } from "@/lib/http";
 import { deleteSecret, getSecret, setSecret } from "@/lib/keyring";
 import { log } from "@/lib/log";
-import { addDays, isWeekend, schoolYear, startOfDay, weekStart } from "@/lib/week";
+import {
+  addDays,
+  isWeekend,
+  schoolYear,
+  startOfDay,
+  weekStart,
+} from "@/lib/week";
 
 import { type Change, changedCourses, newGrades, unseenNews } from "./changes";
 import { ServiceAuth } from "./shared/auth";
@@ -1354,29 +1360,12 @@ export class AccountManager {
         .where(eq(services.id, service.id)),
       ...writes,
     ]);
-  if (found) {
-    this.keepFound(service, found);
-  }
-  if (isWeekend(now) && isWeekly(capability)) {
-    await this.refreshNextWeek(service, capability, now, lastSync);
-  }
-  if (found && found.files.length > 0) {
-    const recent =
-      capability.startsWith("FILES_") && lastSync
-        ? found.files.filter(({ date }) => {
-            const since = new Date(
-              lastSync.getFullYear(),
-              lastSync.getMonth(),
-              lastSync.getDate()
-            );
-            return date >= since;
-          })
-        : found.files;
-    this.fresh.set(service.id, [
-      ...(this.fresh.get(service.id) ?? []),
-      ...recent,
-    ]);
-  }
+    if (found) {
+      this.keepFound(service, found);
+    }
+    if (isWeekend(now) && isWeekly(capability)) {
+      await this.refreshNextWeek(service, capability, now, lastSync);
+    }
   }
 
   /** Connexion gardée pour la session ; refaite si elle a échoué. */

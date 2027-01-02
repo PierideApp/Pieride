@@ -1,5 +1,4 @@
 import { ArrowUp, ExternalLink, Folder, Trash } from "@getpapillon/papicons";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -16,6 +15,7 @@ import { Spinner } from "@/components/Spinner/Spinner";
 import { useDateFormats } from "@/hooks/useFormats";
 import { onOwnClose, useModalDialog } from "@/hooks/useModalDialog";
 import { useOpenAttachment } from "@/hooks/useOpenAttachment";
+import { openUrl } from "@/lib/links";
 import type { ModulePageProps } from "@/modules/registry";
 import { accountManager } from "@/services";
 import type { AvailableFile } from "@/services/account-manager";

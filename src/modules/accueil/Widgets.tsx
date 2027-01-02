@@ -957,7 +957,15 @@ export function NewsWidget({
                 {featured.author} · {formats.shortDate.format(featured.date)}
               </small>
               <strong>{featured.title ?? t("actualites.untitled")}</strong>
-              <p>{featured.content}</p>
+              {featured.images[0] ? (
+                <img
+                  className={styles.featuredImage}
+                  src={featured.images[0].src}
+                  alt=""
+                />
+              ) : (
+                <p>{featured.content}</p>
+              )}
             </button>
           )}
           <ul className={styles.news}>

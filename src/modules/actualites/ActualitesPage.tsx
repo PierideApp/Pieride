@@ -3,7 +3,6 @@
 // L'ouvrir la marque comme lue chez le service. L'accusé de réception, lui, ne part que sur
 // le bouton « J'en ai pris connaissance » : c'est une déclaration faite à l'établissement.
 import { Font, Paper } from "@getpapillon/papicons";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { Fragment, type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -23,6 +22,7 @@ import { useDateFormats } from "@/hooks/useFormats";
 import { useJump } from "@/hooks/useJump";
 import { type NewsView, useNews } from "@/hooks/useNews";
 import { useOpenAttachment } from "@/hooks/useOpenAttachment";
+import { openUrl } from "@/lib/links";
 import { log } from "@/lib/log";
 import { matches } from "@/lib/search";
 import type { ModulePageProps } from "@/modules/registry";
@@ -229,6 +229,13 @@ export function ActualitesPage({ module }: ModulePageProps) {
                     </span>
                     <strong>{item.title ?? t("actualites.untitled")}</strong>
                     <span className={styles.excerpt}>{item.content}</span>
+                    {item.images[0] && (
+                      <img
+                        className={styles.itemImage}
+                        src={item.images[0].src}
+                        alt=""
+                      />
+                    )}
                   </span>
                   {item.attachments.length > 0 && (
                     <Paper
@@ -282,10 +289,52 @@ export function ActualitesPage({ module }: ModulePageProps) {
               </div>
             )}
             <div className={styles.readerBody}>
-              {current.content.split("\n").map((paragraph, index) => (
-                <p key={index}>{linkify(paragraph)}</p>
-              ))}
+              {current.content.trim() ? (
+                current.content
+                  .split("\n")
+                  .map((paragraph, index) => (
+                    <p key={index}>{linkify(paragraph)}</p>
+                  ))
+              ) : current.images.length === 0 ? (
+                <p>{t("actualites.noContent")}</p>
+              ) : null}
             </div>
+            {current.images.length > 0 && (
+              <div className={styles.images}>
+                {current.images.map((image, index) => {
+                  const href = image.link;
+                  const picture = (
+                    <img
+                      src={image.src}
+                      alt={image.alt ?? t("actualites.image")}
+                    />
+                  );
+                  return (
+                    <Fragment key={index}>
+                      {href ? (
+                        <a
+                          href={href}
+                          onClick={event => {
+                            event.preventDefault();
+                            void openUrl(href).catch(() =>
+                              log(
+                                "warn",
+                                "actualites",
+                                "Lien de l’actualité non ouvert"
+                              )
+                            );
+                          }}
+                        >
+                          {picture}
+                        </a>
+                      ) : (
+                        picture
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </div>
+            )}
             {current.attachments.length > 0 && (
               <AttachmentList
                 variant="tiles"
