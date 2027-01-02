@@ -1,6 +1,6 @@
 // Vue jour (maquette 03-cours/03-jour) : les cours dans l'ordre avec leurs horaires et les
 // pauses, puis à droite le mini-calendrier et ce qu'il y a à faire pour le jour d'école suivant.
-import { Clock, Cutlery, Tasks } from "@getpapillon/papicons";
+import { Clock, Cutlery, Sun, Tasks } from "@getpapillon/papicons";
 import { useTranslation } from "react-i18next";
 
 import { Card } from "@/components/Card/Card";
@@ -12,6 +12,7 @@ import {
   useDateFormats,
   useFormatDuration,
 } from "@/hooks/useFormats";
+import { isHolidayDay } from "@/hooks/useHolidayDays";
 import { useHomework } from "@/hooks/useHomework";
 import type { CourseView } from "@/hooks/useTimetable";
 import {
@@ -38,6 +39,7 @@ export function DayView({
   accountId,
   day,
   courses,
+  holidays,
   waiting,
   now,
   selected,
@@ -49,6 +51,8 @@ export function DayView({
   accountId: string | undefined;
   day: Date;
   courses: readonly CourseView[];
+  /** Jours de congés du service pour la semaine du jour affiché. */
+  holidays: readonly Date[];
   /** Pas de cours, mais ils sont en route (synchro, semaine demandée) : on attend. */
   waiting: boolean;
   now: Date;
@@ -69,6 +73,9 @@ export function DayView({
   const homework = useHomework(accountId, next);
 
   const list = courses.filter(course => sameDay(course.from, day));
+  // Jour en congés seulement s'il n'a aucun cours : la carte congés ne couvre
+  // jamais un jour qui contient un cours.
+  const holiday = list.length === 0 && isHolidayDay(day, holidays);
   const timed = list.filter(course => !course.allDay);
   // Un événement iCal n'est pas un cours : il ne compte pas dans « N cours » ni dans « fin à ».
   const school = timed.filter(course => course.service !== "ical");
@@ -176,9 +183,11 @@ export function DayView({
         ) : list.length === 0 ? (
           <Card className={styles.dayEmpty}>
             <EmptyState
-              icon={icon}
+              icon={holiday ? Sun : icon}
               title={t("cours.emptyDay.title")}
-              text={t("cours.emptyDay.text")}
+              text={
+                holiday ? t("cours.holiday.text") : t("cours.emptyDay.text")
+              }
             />
           </Card>
         ) : gridTimed.length > 0 ? (

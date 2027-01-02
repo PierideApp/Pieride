@@ -9,7 +9,10 @@ import type {
   Booking,
   CanteenMenu,
   CanteenTransaction,
+  CloudStorage,
   Course,
+  DownloadableFile,
+  FileModule,
   Homework,
   LinkedService,
   News,
@@ -20,7 +23,15 @@ import type {
 
 /** Chaque capability et les méthodes qu'un service doit fournir pour la déclarer (section 4 du schéma). */
 export interface CapabilityMethods {
-  TIMETABLE: { getWeeklyTimetable(weekStart: Date): Promise<Course[]> };
+  TIMETABLE: {
+    getWeeklyTimetable(weekStart: Date): Promise<Course[]>;
+    /**
+     * Les jours de congés de la semaine (à minuit, heure locale), quand le service les
+     * envoie (ÉcoleDirecte : « CONGÉS »). Facultative : un service qui ne les fournit pas
+     * (PRONOTE, iCal) n'écrit aucun jour de congés.
+     */
+    getHolidayDays?(weekStart: Date): Promise<Date[]>;
+  };
   HOMEWORK: {
     getHomeworks(weekStart: Date): Promise<Homework[]>;
     setHomeworkCompletion(id: string, done: boolean): Promise<void>;
@@ -48,6 +59,15 @@ export interface CapabilityMethods {
     getAttendancePeriods(): Promise<Period[]>;
     getAttendanceForPeriod(period: Period): Promise<Attendance[]>;
   };
+  FILES: {
+    getDownloadableFiles(
+      modules: readonly FileModule[]
+    ): Promise<DownloadableFile[]>;
+    getCloudStorage?(): Promise<CloudStorage | undefined>;
+    uploadToCloud?(file: File, folders: readonly string[]): Promise<void>;
+    createCloudFolder?(name: string, folders: readonly string[]): Promise<void>;
+    deleteCloudFile?(attachment: Attachment): Promise<void>;
+  };
   CANTEEN_MENU: {
     getWeeklyCanteenMenu(weekStart: Date): Promise<CanteenMenu[]>;
   };
@@ -62,6 +82,8 @@ export interface CapabilityMethods {
 }
 
 export type Capability = keyof CapabilityMethods;
+export type FileSyncCapability = `FILES_${Uppercase<FileModule>}`;
+export type SyncCapability = Capability | FileSyncCapability;
 
 export interface SchoolServicePlugin {
   readonly kind: ServiceKind;
@@ -99,7 +121,14 @@ export const SERVICE_CAPABILITIES: Record<ServiceKind, readonly Capability[]> =
       "ATTENDANCE",
       "CANTEEN_MENU",
     ],
-    ecoledirecte: ["TIMETABLE", "HOMEWORK", "GRADES", "NEWS", "ATTENDANCE"],
+    ecoledirecte: [
+      "TIMETABLE",
+      "HOMEWORK",
+      "GRADES",
+      "NEWS",
+      "ATTENDANCE",
+      "FILES",
+    ],
     skolengo: ["TIMETABLE", "HOMEWORK", "GRADES", "NEWS", "ATTENDANCE"],
     appscho: ["TIMETABLE", "NEWS"],
     multi: ["TIMETABLE", "NEWS"],

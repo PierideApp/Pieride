@@ -9,6 +9,7 @@ import {
   courses,
   downloads,
   grades,
+  holidayDays,
   homework,
   news,
   periods,
@@ -89,46 +90,58 @@ function course(id: string, from: Date): Course {
 }
 
 let timetable: CapabilityMethods["TIMETABLE"]["getWeeklyTimetable"];
+let holidayDaysOf: NonNullable<
+  CapabilityMethods["TIMETABLE"]["getHolidayDays"]
+>;
+let withHolidayDays = true;
 let gradesPeriods: CapabilityMethods["GRADES"]["getGradesPeriods"];
-const connect = vi.fn<ConnectService>(async () => ({
-  kind: "pronote",
-  capabilities: {
-    TIMETABLE: { getWeeklyTimetable: weekStart => timetable(weekStart) },
-    GRADES: {
-      getGradesPeriods: () => gradesPeriods(),
-      getGradesForPeriod: async period => ({
-        grades: [
-          {
-            id: `note-${period.id}`,
-            subject: "Maths",
-            subjectId: "maths-1",
-            periodId: period.id,
-            title: "Contrôle",
-            date: period.start,
-            value: 15,
-            outOf: 20,
-            coefficient: 1,
-            bonus: false,
-            optional: false,
-          },
-        ],
-        // Deux sous-services de même nom, et une matière du relevé sans note.
-        averages: [
-          {
-            subject: "Maths",
-            subjectId: "maths-1",
-            student: 15,
-            classAverage: 12,
-            outOf: 20,
-          },
-          { subject: "Maths", subjectId: "maths-2", student: 9, outOf: 20 },
-          { subject: "Latin", subjectId: "latin", outOf: 20 },
-        ],
-        overall: { student: 15, classAverage: 12 },
-      }),
+const connect = vi.fn<ConnectService>(async () => {
+  const timetableMethods: CapabilityMethods["TIMETABLE"] = {
+    getWeeklyTimetable: weekStart => timetable(weekStart),
+  };
+  if (withHolidayDays) {
+    timetableMethods.getHolidayDays = weekStart => holidayDaysOf(weekStart);
+  }
+  return {
+    kind: "pronote",
+    capabilities: {
+      TIMETABLE: timetableMethods,
+      GRADES: {
+        getGradesPeriods: () => gradesPeriods(),
+        getGradesForPeriod: async period => ({
+          grades: [
+            {
+              id: `note-${period.id}`,
+              subject: "Maths",
+              subjectId: "maths-1",
+              periodId: period.id,
+              title: "Contrôle",
+              date: period.start,
+              value: 15,
+              outOf: 20,
+              coefficient: 1,
+              bonus: false,
+              optional: false,
+            },
+          ],
+          // Deux sous-services de même nom, et une matière du relevé sans note.
+          averages: [
+            {
+              subject: "Maths",
+              subjectId: "maths-1",
+              student: 15,
+              classAverage: 12,
+              outOf: 20,
+            },
+            { subject: "Maths", subjectId: "maths-2", student: 9, outOf: 20 },
+            { subject: "Latin", subjectId: "latin", outOf: 20 },
+          ],
+          overall: { student: 15, classAverage: 12 },
+        }),
+      },
     },
-  },
-}));
+  };
+});
 
 /** Un calendrier iCal : il ne fournit que l'emploi du temps (issue #58). */
 const connectIcal = vi.fn<ConnectService>(async () => ({
@@ -194,6 +207,8 @@ beforeEach(() => {
     course("lundi", at(26, 8)),
     course("mardi", at(27, 9)),
   ];
+  holidayDaysOf = async () => [];
+  withHolidayDays = true;
   gradesPeriods = async () => [
     { id: "t1", name: "Trimestre 1", start: at(1, 0), end: at(30, 0) },
   ];
@@ -232,6 +247,39 @@ describe("AccountManager", () => {
       },
     ]);
     expect(connect).toHaveBeenCalledOnce();
+  });
+
+  it("enregistre les jours de congés de la semaine", async () => {
+    holidayDaysOf = async () => [at(28, 0), at(29, 0)];
+    const { db, manager } = await setup();
+    await manager.refresh("camille", "TIMETABLE", NOW);
+
+    const stored = await db.select().from(holidayDays);
+    expect(stored.map(row => [row.serviceId, row.day])).toEqual([
+      ["pronote-1", at(28, 0)],
+      ["pronote-1", at(29, 0)],
+    ]);
+  });
+
+  it("remplace les jours de congés à la synchro suivante", async () => {
+    const { db, manager } = await setup();
+    holidayDaysOf = async () => [at(28, 0)];
+    await manager.refresh("camille", "TIMETABLE", NOW);
+    holidayDaysOf = async () => [at(29, 0)];
+    await manager.refresh("camille", "TIMETABLE", LATER);
+
+    const stored = await db.select().from(holidayDays);
+    expect(stored.map(row => [row.serviceId, row.day])).toEqual([
+      ["pronote-1", at(29, 0)],
+    ]);
+  });
+
+  it("n'écrit aucun jour de congés quand le service ne les fournit pas", async () => {
+    withHolidayDays = false;
+    const { db, manager } = await setup();
+    await manager.refresh("camille", "TIMETABLE", NOW);
+
+    expect(await db.select().from(holidayDays)).toEqual([]);
   });
 
   it("garde le cache quand le service est en panne", async () => {
@@ -1042,6 +1090,43 @@ describe("AccountManager", () => {
     vi.mocked(filesInfo).mockResolvedValueOnce([null]);
     expect(await manager.savedAttachments("pronote-1", [again])).toEqual(
       new Map([[again.url, { folders, location: undefined }]])
+    );
+  });
+
+  it("regroupe les dossiers du chemin en un seul pour rester sous la limite", async () => {
+    const { manager } = await setup();
+    const bytes = new Uint8Array([37, 80, 68, 70]);
+    connect.mockImplementationOnce(async () => ({
+      kind: "pronote",
+      capabilities: {},
+      downloadAttachment: async () => bytes,
+    }));
+    const attachment: Attachment = {
+      kind: "file",
+      name: "_methode_exemple_lettre.pdf",
+      url: "https://api.ecoledirecte.com/v3/telechargement.awp?verbe=get",
+      key: "k1",
+    };
+
+    await manager.saveAttachment("pronote-1", attachment, {
+      module: "Espaces de travail",
+      folders: [
+        "Espace de travail Troisième B",
+        "Français stupeur et tremblement",
+        "G1",
+      ],
+      date: at(26, 10),
+    });
+    expect(saveFile).toHaveBeenCalledWith(
+      [
+        "Camille Test",
+        "2026-2027",
+        "Espaces de travail",
+        "Espace de travail Troisième B – Français stupeur et tremblement – G1",
+      ],
+      "_methode_exemple_lettre.pdf",
+      bytes,
+      at(26, 10)
     );
   });
 
